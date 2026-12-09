@@ -1,0 +1,19 @@
+{
+  "name": "folioforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PS-01 GitHub -> Portfolio Generator (MERN + Next.js monorepo)",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "concurrently -n api,web -c magenta,cyan \"npm run start -w server\" \"npm run start -w client\"",
+    "seed": "npm run seed -w server",
+    "test": "npm test -w server",
+    "lint": "npm run lint -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": { "node": ">=20" }
+}

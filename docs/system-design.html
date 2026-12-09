@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FolioForge — System Design (PS-01)</title>
+<style>
+@page { size: A4; margin: 14mm 13mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif; color: #1b1f2a; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+h1 { font-size: 30pt; letter-spacing: -0.02em; margin: 0; }
+h2 { font-size: 16pt; margin: 0 0 8px; color: #1e1b4b; border-bottom: 2px solid #4F46E5; padding-bottom: 4px; }
+h3 { font-size: 11.5pt; margin: 12px 0 5px; color: #312e81; }
+p { margin: 4px 0 8px; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.cover { height: 265mm; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(150deg, #0B0D12 0%, #1e1b4b 60%, #0B0D12 100%); color: #E6E8EE; padding: 26mm 18mm; margin: -14mm -13mm 0; }
+.cover .tag { color: #A3E635; font-family: Consolas, monospace; font-size: 11pt; }
+.cover h1 { font-size: 42pt; color: #fff; margin-top: 10px; }
+.cover h1 span { color: #A3E635; }
+.cover .sub { font-size: 14pt; color: #c7d2fe; max-width: 150mm; }
+.cover table td { color: #E6E8EE; border-color: #2c3250; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.4pt; }
+th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid #e3e5ee; vertical-align: top; }
+th { background: #eef0fb; color: #312e81; font-weight: 700; }
+code, .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9pt; }
+pre { background: #0B0D12; color: #d9f99d; padding: 9px 11px; border-radius: 8px; font-size: 8.6pt; line-height: 1.4; white-space: pre-wrap; margin: 6px 0 10px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.box { border: 1px solid #e3e5ee; border-radius: 10px; padding: 9px 11px; background: #fafbff; }
+.pill { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 8.5pt; font-weight: 700; background: #eef0fb; color: #3730a3; margin-right: 4px; }
+.pill.g { background: #ecfccb; color: #3f6212; }
+.pill.r { background: #fee2e2; color: #991b1b; }
+svg text { font-family: 'Segoe UI', Arial, sans-serif; }
+.small { font-size: 8.8pt; color: #555c70; }
+</style></head><body>
+
+<!-- ================= COVER ================= -->
+<section class="page cover">
+  <div>
+    <div class="tag">PS-01 · Full Stack Vibe Coding Examination · End-Term</div>
+    <h1>Folio<span>Forge</span></h1>
+    <p class="sub">GitHub → Portfolio Generator. System design, architecture, data model, caching &amp; rate-limit strategy, security and team plan.</p>
+  </div>
+  <svg viewBox="0 0 600 170" width="100%">
+    <defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#4F46E5"/><stop offset="1" stop-color="#A3E635"/></linearGradient></defs>
+    <rect x="10" y="55" width="120" height="56" rx="12" fill="#151922" stroke="#4F46E5"/><text x="70" y="80" fill="#fff" font-size="13" text-anchor="middle" font-weight="700">@username</text><text x="70" y="98" fill="#9AA3B5" font-size="10" text-anchor="middle">GitHub</text>
+    <path d="M130 83 H230" stroke="url(#cg)" stroke-width="3"/><polygon points="230,77 242,83 230,89" fill="#A3E635"/>
+    <rect x="242" y="40" width="130" height="86" rx="12" fill="#1e1b4b" stroke="#A3E635"/><text x="307" y="72" fill="#fff" font-size="13" text-anchor="middle" font-weight="700">Fetch · Score</text><text x="307" y="90" fill="#fff" font-size="13" text-anchor="middle" font-weight="700">AI · Cache</text><text x="307" y="110" fill="#A3E635" font-size="10" text-anchor="middle">~20 seconds</text>
+    <path d="M372 83 H462" stroke="url(#cg)" stroke-width="3"/><polygon points="462,77 474,83 462,89" fill="#A3E635"/>
+    <rect x="474" y="20" width="116" height="56" rx="12" fill="#151922" stroke="#A3E635"/><text x="532" y="46" fill="#fff" font-size="12" text-anchor="middle" font-weight="700">/u/:slug</text><text x="532" y="63" fill="#9AA3B5" font-size="10" text-anchor="middle">3 templates · SEO · OG</text>
+    <rect x="474" y="92" width="116" height="56" rx="12" fill="#151922" stroke="#A3E635"/><text x="532" y="118" fill="#fff" font-size="12" text-anchor="middle" font-weight="700">resume.pdf</text><text x="532" y="135" fill="#9AA3B5" font-size="10" text-anchor="middle">1 page · ATS</text>
+  </svg>
+  <table>
+    <tr><td>Stack</td><td>Next.js 15 (App Router, ISR) · Express 4 · MongoDB/Mongoose 8 · Zod · pdfkit · Gemini/Groq</td></tr>
+    <tr><td>Team</td><td>tanush69lucifer · tanishatayal06 · Tanyagoyal14 · codermalik9119-ui · sumit-chaudhary11</td></tr>
+    <tr><td>Run</td><td class="mono">npm install &amp;&amp; npm run build &amp;&amp; npm start  →  :3000 web · :5000/api/docs</td></tr>
+  </table>
+</section>
+
+<!-- ================= ARCHITECTURE ================= -->
+<section class="page">
+  <h2>1 · High-level architecture</h2>
+  <svg viewBox="0 0 720 430" width="100%">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4F46E5"/></marker></defs>
+    <!-- clients -->
+    <rect x="10" y="10" width="700" height="58" rx="10" fill="#eef0fb" stroke="#c7d2fe"/>
+    <text x="22" y="30" font-size="12" font-weight="700" fill="#312e81">CLIENTS</text>
+    <rect x="22" y="36" width="150" height="24" rx="6" fill="#fff" stroke="#c7d2fe"/><text x="97" y="52" font-size="10" text-anchor="middle">Visitor (browser / WhatsApp bot)</text>
+    <rect x="190" y="36" width="120" height="24" rx="6" fill="#fff" stroke="#c7d2fe"/><text x="250" y="52" font-size="10" text-anchor="middle">Creator</text>
+    <rect x="328" y="36" width="120" height="24" rx="6" fill="#fff" stroke="#c7d2fe"/><text x="388" y="52" font-size="10" text-anchor="middle">Admin</text>
+    <rect x="466" y="36" width="230" height="24" rx="6" fill="#fff" stroke="#c7d2fe"/><text x="581" y="52" font-size="10" text-anchor="middle">Evaluator (Swagger / Postman)</text>
+    <!-- next -->
+    <rect x="10" y="92" width="330" height="150" rx="12" fill="#0B0D12"/>
+    <text x="24" y="114" font-size="12.5" font-weight="700" fill="#A3E635">Next.js 15 · client/ (:3000)</text>
+    <text x="24" y="136" font-size="10" fill="#E6E8EE">• /u/[slug]  Server Component + ISR (revalidate 60s)</text>
+    <text x="24" y="152" font-size="10" fill="#E6E8EE">• /u/[slug]/opengraph-image  (next/og, 1200×630)</text>
+    <text x="24" y="168" font-size="10" fill="#E6E8EE">• sitemap.xml · robots.txt · JSON-LD · metadata</text>
+    <text x="24" y="184" font-size="10" fill="#E6E8EE">• / landing · /preview/:username · /login /signup</text>
+    <text x="24" y="200" font-size="10" fill="#E6E8EE">• /app (dashboard, generate, editor, templates,</text>
+    <text x="34" y="214" font-size="10" fill="#E6E8EE">analytics) · /admin   — client comps, Bearer JWT</text>
+    <text x="24" y="232" font-size="10" fill="#9AA3B5">templates/: Minimal · Bento · Terminal  (data, preview) ⇒ JSX</text>
+    <!-- express -->
+    <rect x="380" y="92" width="330" height="200" rx="12" fill="#1e1b4b"/>
+    <text x="394" y="114" font-size="12.5" font-weight="700" fill="#A3E635">Express API · server/ (:5000 /api/v1)</text>
+    <text x="394" y="134" font-size="10" fill="#E6E8EE">helmet · CORS(origin) · mongo-sanitize · rate limits</text>
+    <text x="394" y="150" font-size="10" fill="#E6E8EE">routes → Zod validate → auth/role → controllers</text>
+    <rect x="394" y="160" width="302" height="122" rx="8" fill="#151922" stroke="#4F46E5"/>
+    <text x="404" y="178" font-size="10.5" font-weight="700" fill="#c7d2fe">services/</text>
+    <text x="404" y="196" font-size="10" fill="#E6E8EE">github.service  ← the ONLY door to GitHub</text>
+    <text x="404" y="212" font-size="10" fill="#E6E8EE">score.service   (pure, unit-tested)</text>
+    <text x="404" y="228" font-size="10" fill="#E6E8EE">ai.service      Gemini → Groq → local writer</text>
+    <text x="404" y="244" font-size="10" fill="#E6E8EE">generation.service + SSE jobs · merge.service</text>
+    <text x="404" y="260" font-size="10" fill="#E6E8EE">pdf.service (pdfkit) · presenter (PortfolioData)</text>
+    <text x="404" y="276" font-size="10" fill="#9AA3B5">error middleware → { success:false, error }</text>
+    <!-- arrows -->
+    <line x1="175" y1="68" x2="175" y2="90" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="580" y1="68" x2="580" y2="90" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="340" y1="160" x2="378" y2="160" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <text x="342" y="152" font-size="8.5" fill="#4F46E5">REST+SSE</text>
+    <!-- externals -->
+    <rect x="380" y="320" width="100" height="56" rx="10" fill="#fff" stroke="#1b1f2a"/><text x="430" y="343" font-size="10.5" text-anchor="middle" font-weight="700">GitHub</text><text x="430" y="359" font-size="9" text-anchor="middle">REST + GraphQL</text>
+    <rect x="495" y="320" width="100" height="56" rx="10" fill="#fff" stroke="#1b1f2a"/><text x="545" y="343" font-size="10.5" text-anchor="middle" font-weight="700">Gemini / Groq</text><text x="545" y="359" font-size="9" text-anchor="middle">JSON mode</text>
+    <rect x="610" y="320" width="100" height="56" rx="10" fill="#ecfccb" stroke="#3f6212"/><text x="660" y="343" font-size="10.5" text-anchor="middle" font-weight="700">MongoDB</text><text x="660" y="359" font-size="9" text-anchor="middle">Atlas / in-memory</text>
+    <line x1="430" y1="292" x2="430" y2="318" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="545" y1="292" x2="545" y2="318" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="660" y1="292" x2="660" y2="318" stroke="#4F46E5" stroke-width="2" marker-end="url(#a)"/>
+    <!-- ISR cache -->
+    <rect x="10" y="262" width="330" height="114" rx="12" fill="#fafbff" stroke="#c7d2fe"/>
+    <text x="24" y="282" font-size="11.5" font-weight="700" fill="#312e81">Three cache layers</text>
+    <text x="24" y="302" font-size="10">① Next ISR page cache — /u/:slug HTML regenerated ≤ 1/min</text>
+    <text x="24" y="320" font-size="10">② Snapshot cache — MongoDB TTL (24h): 0 GitHub calls on repeat</text>
+    <text x="24" y="338" font-size="10">③ ETag cache — sync sends If-None-Match → 304 (free)</text>
+    <text x="24" y="358" font-size="10" fill="#555c70">+ AI fallback cache: local writer always fills descriptions</text>
+    <line x1="340" y1="200" x2="378" y2="200" stroke="#4F46E5" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a)"/>
+    <text x="342" y="214" font-size="8.5" fill="#4F46E5">ISR fetch</text>
+    <text x="10" y="410" font-size="9.5" fill="#555c70">The web tier never talks to GitHub or the AI directly. All secrets (GitHub token, AI keys, JWT, AES key) live only in server/.env.</text>
+  </svg>
+  <h3>Why these choices</h3>
+  <table>
+    <tr><th>Decision</th><th>Reason (maps to rubric)</th></tr>
+    <tr><td>Next.js App Router for the public page</td><td>Server-rendered HTML with meta tags, so WhatsApp/LinkedIn previews work. ISR gives a fast first paint (Templates &amp; public page, 13).</td></tr>
+    <tr><td>Snapshot vs Portfolio as separate documents</td><td>Raw GitHub data is replaceable; the user layer has <code>isEdited</code> flags, so sync is a safe merge (Editor &amp; sync, 12).</td></tr>
+    <tr><td>Single GitHub client class</td><td>Counting calls, ETags and quota happen in one place, which makes the "0 calls on repeat" proof trivial (Caching, 13).</td></tr>
+    <tr><td>AI provider chain + per-item Zod validation</td><td>One bad item never fails the batch, and the local writer means generation can't fail (Scoring &amp; AI, 12).</td></tr>
+    <tr><td>In-memory Mongo fallback + auto-seed</td><td>The evaluator runs <code>npm start</code> with zero setup (Code, deploy &amp; docs, 5).</td></tr>
+  </table>
+</section>
+
+<!-- ================= GENERATION ================= -->
+<section class="page">
+  <h2>2 · Generation pipeline &amp; live progress (SSE)</h2>
+  <svg viewBox="0 0 720 330" width="100%">
+    <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#312e81"/></marker></defs>
+    <g font-size="10">
+      <text x="60" y="16" text-anchor="middle" font-weight="700">Browser</text><text x="230" y="16" text-anchor="middle" font-weight="700">Express</text><text x="400" y="16" text-anchor="middle" font-weight="700">generation.service</text><text x="560" y="16" text-anchor="middle" font-weight="700">GitHub</text><text x="670" y="16" text-anchor="middle" font-weight="700">AI</text>
+      <line x1="60" y1="22" x2="60" y2="325" stroke="#c7d2fe" stroke-dasharray="3 3"/><line x1="230" y1="22" x2="230" y2="325" stroke="#c7d2fe" stroke-dasharray="3 3"/><line x1="400" y1="22" x2="400" y2="325" stroke="#c7d2fe" stroke-dasharray="3 3"/><line x1="560" y1="22" x2="560" y2="325" stroke="#c7d2fe" stroke-dasharray="3 3"/><line x1="670" y1="22" x2="670" y2="325" stroke="#c7d2fe" stroke-dasharray="3 3"/>
+      <line x1="60" y1="40" x2="228" y2="40" stroke="#312e81" marker-end="url(#b)"/><text x="70" y="36">POST /generations {username}</text>
+      <line x1="230" y1="56" x2="62" y2="56" stroke="#312e81" marker-end="url(#b)"/><text x="80" y="70">202 {jobId} (lock: status=GENERATING)</text>
+      <line x1="60" y1="86" x2="228" y2="86" stroke="#312e81" marker-end="url(#b)"/><text x="70" y="82">GET /generations/:id/stream</text>
+      <line x1="230" y1="100" x2="398" y2="100" stroke="#312e81" marker-end="url(#b)"/><text x="245" y="96">subscribe + replay events</text>
+      <rect x="380" y="110" width="40" height="18" fill="#ecfccb" stroke="#3f6212"/><text x="430" y="123">snapshot in TTL? → steps cached:true, 0 calls ─┐</text>
+      <line x1="400" y1="146" x2="558" y2="146" stroke="#312e81" marker-end="url(#b)"/><text x="410" y="142">GET /users/:u (If-None-Match)</text>
+      <line x1="400" y1="166" x2="558" y2="166" stroke="#312e81" marker-end="url(#b)"/><text x="410" y="162">GET /users/:u/repos?per_page=100 ×≤3</text>
+      <rect x="380" y="174" width="40" height="18" fill="#eef0fb" stroke="#4F46E5"/><text x="430" y="187">pre-score → top 12 candidates</text>
+      <line x1="400" y1="206" x2="558" y2="206" stroke="#312e81" marker-end="url(#b)"/><text x="410" y="202">GET /readme ×12 (4 parallel)</text>
+      <line x1="400" y1="224" x2="558" y2="224" stroke="#312e81" marker-end="url(#b)"/><text x="410" y="220">POST /graphql contributions</text>
+      <rect x="380" y="232" width="40" height="18" fill="#eef0fb" stroke="#4F46E5"/><text x="430" y="245">save Snapshot(expiresAt) · final score · top 6</text>
+      <line x1="400" y1="264" x2="668" y2="264" stroke="#312e81" marker-end="url(#b)"/><text x="430" y="260">1 batched JSON call (6 projects + bio) → Zod</text>
+      <line x1="400" y1="286" x2="62" y2="286" stroke="#A3E635" stroke-width="2" marker-end="url(#b)"/><text x="100" y="282">event: step … (each step: running → done, ms, counts)</text>
+      <line x1="400" y1="310" x2="62" y2="310" stroke="#A3E635" stroke-width="2" marker-end="url(#b)"/><text x="100" y="306">event: complete {githubCalls, cacheHits, aiProvider}</text>
+    </g>
+  </svg>
+  <div class="grid2">
+    <div class="box"><h3>SSE event shapes</h3>
+<pre>event: step
+data: {"step":"FETCH_REPOS","status":"done","count":34,"ms":380}
+event: step
+data: {"step":"AI_DESCRIBE","status":"running","done":0,"total":6}
+event: complete
+data: {"portfolioId":"…","featured":6,"githubCalls":15,"cacheHits":0}
+event: error
+data: {"code":"GITHUB_USER_NOT_FOUND","message":"…","details":{"suggestions":[…]}}</pre></div>
+    <div class="box"><h3>Status machine</h3>
+      <svg viewBox="0 0 330 150" width="100%"><g font-size="9.5" text-anchor="middle">
+        <rect x="5" y="60" width="62" height="24" rx="6" fill="#eef0fb"/><text x="36" y="76">DRAFT</text>
+        <rect x="88" y="60" width="80" height="24" rx="6" fill="#fef3c7"/><text x="128" y="76">GENERATING</text>
+        <rect x="190" y="20" width="60" height="24" rx="6" fill="#e0e7ff"/><text x="220" y="36">READY</text>
+        <rect x="190" y="100" width="60" height="24" rx="6" fill="#fee2e2"/><text x="220" y="116">FAILED</text>
+        <rect x="262" y="60" width="66" height="24" rx="6" fill="#ecfccb"/><text x="295" y="76">PUBLISHED</text>
+        <rect x="250" y="122" width="78" height="24" rx="6" fill="#fecaca"/><text x="289" y="138">TAKEN_DOWN</text>
+        <path d="M67 72H88M168 66L190 36M168 78L190 108M250 36L270 60M270 84L250 40M295 84V122" stroke="#312e81" fill="none" marker-end="url(#b)"/>
+        <text x="160" y="140" font-size="8.5" fill="#555c70">AI failure ≠ FAILED (falls back)</text>
+      </g></svg>
+      <p class="small">Creator: DRAFT→GENERATING, READY⇄PUBLISHED. System: GENERATING→READY/FAILED. Admin: PUBLISHED→TAKEN_DOWN (reason required) → restore to READY.</p>
+    </div>
+  </div>
+  <h3>Edge cases handled</h3>
+  <table>
+    <tr><th>Scenario</th><th>Behaviour</th></tr>
+    <tr><td>Username does not exist</td><td>404 <code>GITHUB_USER_NOT_FOUND</code> + "Did you mean…" from <code>/search/users</code>; no snapshot saved</td></tr>
+    <tr><td>0 public repos</td><td>READY with profile and sections; the editor shows an empty state that prompts for custom projects</td></tr>
+    <tr><td>400 repos</td><td>100/page, capped to the 300 most recently pushed, READMEs only for 12 → well under 20s</td></tr>
+    <tr><td>GitHub 403 rate limit</td><td>429 <code>GITHUB_RATE_LIMITED</code> "try again in N min" (from <code>x-ratelimit-reset</code>); the cached snapshot is still served</td></tr>
+    <tr><td>AI down / no key / bad JSON</td><td>retry once → next provider → local writer; <code>aiPending</code> banner with "Retry AI"</td></tr>
+    <tr><td>Hindi / missing README</td><td>English text from name, topics and language; flagged <span class="pill r">low confidence</span></td></tr>
+    <tr><td>Slug taken / double sync</td><td>409 <code>SLUG_TAKEN</code> + 3 suggestions · 409 <code>SYNC_IN_PROGRESS</code> (atomic lock) · 429 cooldown 10 min</td></tr>
+  </table>
+</section>
+
+<!-- ================= DATA MODEL ================= -->
+<section class="page">
+  <h2>3 · Data model (MongoDB)</h2>
+  <svg viewBox="0 0 720 300" width="100%"><g font-size="9.5">
+    <defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4F46E5"/></marker></defs>
+    <rect x="10" y="10" width="200" height="140" rx="8" fill="#fff" stroke="#4F46E5"/><rect x="10" y="10" width="200" height="22" rx="8" fill="#4F46E5"/><text x="20" y="25" fill="#fff" font-weight="700">users</text>
+    <text x="20" y="48">_id · name · email (unique, lower)</text><text x="20" y="64">passwordHash (bcrypt, select:false)</text><text x="20" y="80">githubId, githubUsername (sparse)</text><text x="20" y="96">githubToken (AES-256-GCM, select:false)</text><text x="20" y="112">role ADMIN|CREATOR · isActive</text>
+    <rect x="260" y="10" width="220" height="200" rx="8" fill="#fff" stroke="#4F46E5"/><rect x="260" y="10" width="220" height="22" rx="8" fill="#4F46E5"/><text x="270" y="25" fill="#fff" font-weight="700">portfolios (user layer)</text>
+    <text x="270" y="48">ownerId → users (unique)</text><text x="270" y="64">slug ^[a-z0-9-]{3,30}$ (unique)</text><text x="270" y="80">status enum (6 states)</text><text x="270" y="96">name/headline/bio {value,isEdited}</text><text x="270" y="112">projects[] {repoId|null, title,</text><text x="280" y="126">description{value,isEdited}, tags,</text><text x="280" y="140">visible, featured, order, score, missing}</text><text x="270" y="156">sections[] EXPERIENCE|EDUCATION|…</text><text x="270" y="172">templateId · theme{accent,mode,fontPair}</text><text x="270" y="188">github{profile,languages,contributions}</text><text x="270" y="204">snapshotId · lastSyncedAt · syncLock</text>
+    <rect x="530" y="10" width="180" height="150" rx="8" fill="#fff" stroke="#3f6212"/><rect x="530" y="10" width="180" height="22" rx="8" fill="#3f6212"/><text x="540" y="25" fill="#fff" font-weight="700">snapshots (raw GitHub)</text>
+    <text x="540" y="48">githubUsername (index)</text><text x="540" y="64">profile{…} · repos[] (+readme,</text><text x="550" y="78">etag per README)</text><text x="540" y="94">languages{lang: bytes}</text><text x="540" y="110">contributions{total,weeks}</text><text x="540" y="126">etags{profile,repos}</text><text x="540" y="142" font-weight="700" fill="#3f6212">expiresAt — TTL index (24h)</text>
+    <rect x="10" y="190" width="200" height="100" rx="8" fill="#fff" stroke="#4F46E5"/><rect x="10" y="190" width="200" height="22" rx="8" fill="#4F46E5"/><text x="20" y="205" fill="#fff" font-weight="700">generations</text>
+    <text x="20" y="228">userId · username · kind GENERATE|SYNC|PREVIEW</text><text x="20" y="244">status · steps[{step,status,ms}]</text><text x="20" y="260">githubCalls · cacheHits · aiTokens</text><text x="20" y="276">aiProvider · error · started/finishedAt</text>
+    <rect x="260" y="230" width="220" height="64" rx="8" fill="#fff" stroke="#4F46E5"/><rect x="260" y="230" width="220" height="22" rx="8" fill="#4F46E5"/><text x="270" y="245" fill="#fff" font-weight="700">events (TTL 180 days)</text>
+    <text x="270" y="266">portfolioId · type VIEW|RESUME_DOWNLOAD|CLICK</text><text x="270" y="282">projectId · referrer · visitorHash · day</text>
+    <rect x="530" y="180" width="180" height="50" rx="8" fill="#fff" stroke="#4F46E5"/><text x="540" y="198" font-weight="700">apiquotas (TTL 30d)</text><text x="540" y="216">tokenType · remaining · limit · resetAt</text>
+    <rect x="530" y="244" width="180" height="46" rx="8" fill="#fff" stroke="#4F46E5"/><text x="540" y="262" font-weight="700">templates</text><text x="540" y="280">key · name · thumbnail · isActive</text>
+    <line x1="210" y1="60" x2="258" y2="60" stroke="#4F46E5" marker-end="url(#c)"/><line x1="480" y1="200" x2="528" y2="110" stroke="#3f6212" marker-end="url(#c)"/>
+    <line x1="370" y1="210" x2="370" y2="228" stroke="#4F46E5" marker-end="url(#c)"/><line x1="210" y1="230" x2="258" y2="130" stroke="#4F46E5" marker-end="url(#c)"/>
+  </g></svg>
+  <h3>Sync merge rules (pure function <code>mergeProjects</code>, unit-tested)</h3>
+  <svg viewBox="0 0 720 120" width="100%"><g font-size="10">
+    <rect x="10" y="10" width="160" height="100" rx="8" fill="#eef0fb"/><text x="20" y="30" font-weight="700">Existing portfolio</text><text x="20" y="50">A  (desc edited ✎)</text><text x="20" y="66">B</text><text x="20" y="82">C  (deleted on GitHub)</text><text x="20" y="98">Custom project</text>
+    <rect x="200" y="10" width="160" height="100" rx="8" fill="#ecfccb"/><text x="210" y="30" font-weight="700">Fresh snapshot</text><text x="210" y="50">A  new AI text, ★ 50</text><text x="210" y="66">B  new AI text</text><text x="210" y="82">D  new repo (score #9)</text><text x="210" y="98">E  new repo (top 6)</text>
+    <text x="382" y="64" font-size="22">⇒</text>
+    <rect x="420" y="10" width="290" height="100" rx="8" fill="#fff" stroke="#1b1f2a"/><text x="430" y="30" font-weight="700">Merged</text>
+    <text x="430" y="48">A  keeps YOUR text ✎, stars updated → ★ 50</text><text x="430" y="63">B  refreshed AI text</text><text x="430" y="78">C  kept, marked "missing" (hidden on public page)</text><text x="430" y="93">Custom untouched · D bottom, hidden · E bottom, visible</text>
+  </g></svg>
+  <h3>Indexes</h3>
+  <p class="small">users.email unique · users.githubId/githubUsername unique sparse · portfolios.ownerId unique · portfolios.slug unique sparse · portfolios.status · snapshots.githubUsername · snapshots.expiresAt TTL · events (portfolioId,type,visitorHash,day) · events.at TTL 180d · apiquotas.sampledAt TTL 30d</p>
+</section>
+
+<!-- ================= SCORE + AI ================= -->
+<section class="page">
+  <h2>4 · Ranking algorithm &amp; AI content</h2>
+<pre>excluded if fork || archived || size === 0
+score = 30 * log10(stars + 1) / log10(101)   // 0..30, saturates at 100 stars
+      + 25 * recency(pushedAt)              // 1.0 if &lt; 30 days, linear to 0 at 2 years
+      + 20 * readmeQuality                  // 0.4·len(≤1500) + 0.2·headings≥2 + 0.2·images + 0.2·setup/usage
+      + 15 * (homepage ? 1 : 0)
+      + 10 * (topics.length &gt; 0 ? 1 : 0)
+featured = top 6 by score (ties → most recent pushedAt)</pre>
+  <table><tr><th>Repo</th><th>Stars</th><th>Updated</th><th>README</th><th>Homepage</th><th>Fork</th><th>Score</th></tr>
+    <tr><td>chat-app</td><td>40</td><td>12 days</td><td>Good (1.8k)</td><td>Yes</td><td>No</td><td><b>≈ 92</b></td></tr>
+    <tr><td>dsa-notes</td><td>15</td><td>3 months</td><td>Short</td><td>No</td><td>No</td><td>≈ 37</td></tr>
+    <tr><td>react</td><td>0</td><td>2 years</td><td>—</td><td>—</td><td>Yes</td><td><span class="pill r">Excluded</span></td></tr></table>
+  <p class="small">Two-pass ranking: pass 1 has no READMEs and picks the 12 candidates worth a README call; pass 2 adds README quality and gives the final top 6. Covered by <code>test/score.test.js</code> (8 tests, including the PS example).</p>
+  <h3>AI provider chain: "never fails"</h3>
+  <svg viewBox="0 0 720 120" width="100%"><g font-size="10.5" text-anchor="middle">
+    <defs><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#312e81"/></marker></defs>
+    <rect x="5" y="35" width="120" height="50" rx="10" fill="#eef0fb" stroke="#4F46E5"/><text x="65" y="57" font-weight="700">Gemini</text><text x="65" y="73" font-size="9">JSON mode · retry ×1</text>
+    <rect x="160" y="35" width="120" height="50" rx="10" fill="#eef0fb" stroke="#4F46E5"/><text x="220" y="57" font-weight="700">Groq</text><text x="220" y="73" font-size="9">json_object · retry ×1</text>
+    <rect x="315" y="35" width="140" height="50" rx="10" fill="#ecfccb" stroke="#3f6212"/><text x="385" y="57" font-weight="700">Local writer</text><text x="385" y="73" font-size="9">README paragraph + tech detect</text>
+    <rect x="490" y="35" width="110" height="50" rx="10" fill="#fff" stroke="#1b1f2a"/><text x="545" y="57" font-weight="700">Zod per item</text><text x="545" y="73" font-size="9">desc ≤220 · tags 1..5</text>
+    <rect x="630" y="35" width="85" height="50" rx="10" fill="#0B0D12"/><text x="672" y="64" fill="#A3E635" font-weight="700">READY</text>
+    <path d="M125 60H158M280 60H313M455 60H488M600 60H628" stroke="#312e81" marker-end="url(#d)"/>
+    <text x="141" y="30" font-size="8.5" fill="#991b1b">fail</text><text x="296" y="30" font-size="8.5" fill="#991b1b">fail</text>
+    <text x="360" y="110" font-size="9" fill="#555c70">Invalid items fall back individually · README trimmed (≤6000, badges/HTML stripped) · output re-sanitised (no HTML)</text>
+  </g></svg>
+  <h3>Prompts (kept in files: <code>server/prompts/</code>)</h3>
+  <p><code>describe-project.md</code>: 1–2 sentences, at most 200 chars, starts with a verb, no invented metrics, English even if the README isn't. <code>write-bio.md</code>: headline of at most 80 chars, a 3-line first-person bio, and a strict JSON shape.</p>
+  <h3>Resume PDF</h3>
+  <p>pdfkit, A4, single column, standard Helvetica (ATS-parsable), no tables or images in the body, and every contact and project link is clickable. <b>One-page guarantee:</b> each block is measured with <code>heightOfString</code> before it is drawn and skipped if it would overflow. A unit test feeds very long content and asserts exactly one <code>/Type /Page</code>.</p>
+</section>
+
+<!-- ================= SECURITY + API ================= -->
+<section class="page">
+  <h2>5 · Security, API conventions &amp; caching proof</h2>
+  <div class="grid2">
+    <div class="box"><h3>Authentication &amp; authorisation</h3>
+      <p>• bcrypt cost 12 · JWT (7d) in <code>Authorization: Bearer</code><br>• <code>requireAuth</code> reloads the user each request, so disabled accounts are blocked at once<br>• <code>requireRole('CREATOR'|'ADMIN')</code> on every protected route<br>• <b>PATCH /portfolios/:id with another creator's token → 403</b><br>• GitHub OAuth: random <code>state</code> (10-min expiry), scope <code>read:user</code>, token AES-256-GCM at rest, never returned</p></div>
+    <div class="box"><h3>Hardening</h3>
+      <p>• helmet · CORS limited to <code>CLIENT_URL</code> · express-mongo-sanitize · 200 kb JSON limit<br>• Rate limits: auth 30/15 min · preview 3/h/IP · generation 20/h/user · events 60/min<br>• All GitHub/AI text is stripped of HTML; React renders text only; URLs are http(s)-only<br>• Unpublished, taken-down and unknown slugs all return the <b>same 404</b><br>• Views are deduped by <code>sha256(ip+ua+day+salt)</code>; raw IPs are never stored</p></div>
+  </div>
+  <h3>Response envelope &amp; errors</h3>
+<pre>{ "success": true,  "data": { … }, "message": "Saved" }
+{ "success": false, "error": { "code": "SLUG_TAKEN", "message": "'aarav' is already taken",
+                               "details": { "suggestions": ["aarav-dev","aarav-io","aarav-2026"] } } }
+lists: ?page=1&amp;limit=20&amp;sort=-createdAt&amp;search=… → { items, page, limit, total, totalPages }</pre>
+  <h3>Demo script: rate-limit proof (deliverable 9)</h3>
+  <table><tr><th>Step</th><th>Expected on screen</th></tr>
+    <tr><td>1. Generate <code>octocat</code></td><td>Checklist ticks; "GitHub calls: ~5 · cache hits: 0"</td></tr>
+    <tr><td>2. Click <b>Run again</b> within 24h</td><td>Every step says "cache hit"; <b>"GitHub calls: 0 · cache hits: 1"</b></td></tr>
+    <tr><td>3. Admin → Generations tab</td><td>Both rows, with githubCalls 5 → 0; the KPI shows "served from cache"</td></tr>
+    <tr><td>4. Dashboard → Sync</td><td>Toast: "N GitHub calls (M unchanged via ETag)"; the edited description is kept</td></tr>
+  </table>
+  <h3>Pages</h3>
+  <p class="small">/ · /preview/:username · /login · /signup · /auth/callback · /app · /app/generate · /app/editor · /app/templates · /app/analytics · /u/:slug · /u/:slug/opengraph-image · /sitemap.xml · /robots.txt · /admin · API: /api/docs (Swagger)</p>
+</section>
+
+<!-- ================= TEAM ================= -->
+<section class="page">
+  <h2>6 · Team split (equal ownership, each pushes from their own account)</h2>
+  <table>
+    <tr><th>Member</th><th>Owns (explains in viva)</th><th>Key files</th></tr>
+    <tr><td><b>tanush69lucifer</b><br><span class="small">Backend lead</span></td><td>Monorepo, config, models, middlewares, GitHub service (ETag, quota, pagination), generation pipeline + SSE, app bootstrap</td><td class="mono">server/src/config · models · utils · middlewares · services/github, generation · app.js · index.js</td></tr>
+    <tr><td><b>tanishatayal06</b><br><span class="small">AI / data</span></td><td>Scoring, AI chain + prompts + Zod, sync merge, resume PDF, presenter, seed data, public API, PROMPTS.md</td><td class="mono">services/score, ai, merge, pdf, presenter · prompts/ · scripts/seed.js · test/*</td></tr>
+    <tr><td><b>Tanyagoyal14</b><br><span class="small">Frontend lead</span></td><td>3 templates, charts, public page (ISR, SEO, OG, sitemap, JSON-LD), preview page</td><td class="mono">client/components/templates · charts · app/u · app/preview · sitemap.js</td></tr>
+    <tr><td><b>codermalik9119-ui</b><br><span class="small">Full-stack</span></td><td>Auth + OAuth, Zod validators, portfolio/generation controllers, editor (DnD, autosave, undo), generate UI</td><td class="mono">controllers/auth, generation, portfolio · validators · app/app/editor · generate · components/editor</td></tr>
+    <tr><td><b>sumit-chaudhary11</b><br><span class="small">Full-stack</span></td><td>Design system, landing, app shell, dashboard, analytics, admin, routes, Swagger</td><td class="mono">globals.css · app/page.js · components/ui · app/app/page, analytics, templates · app/admin · routes · docs</td></tr>
+  </table>
+  <h3>Git workflow</h3>
+  <p>One repo; each member pushes their module from their own account in 3 meaningful commits (<code>feat(scope): …</code>). The files don't overlap, so <code>git pull --rebase</code> before each push never conflicts. The full app builds once all 5 pushes are in.</p>
+  <h3>Rubric coverage</h3>
+  <table><tr><th>Criterion</th><th>Marks</th><th>Where</th></tr>
+    <tr><td>Generation pipeline</td><td>15</td><td>generation.service, SSE, /app/generate, /preview</td></tr>
+    <tr><td>Scoring &amp; AI content</td><td>12</td><td>score.service (documented + tests), ai.service chain + Zod</td></tr>
+    <tr><td>Caching &amp; rate limits</td><td>13</td><td>Snapshot TTL, ETags, ApiQuota chart, 403 handling, call counters</td></tr>
+    <tr><td>Editor &amp; sync</td><td>12</td><td>Editor (reorder/hide/custom/sections/theme/undo), mergeProjects</td></tr>
+    <tr><td>Templates &amp; public page</td><td>13</td><td>Minimal/Bento/Terminal, ISR, OG, sitemap, 404</td></tr>
+    <tr><td>Resume PDF</td><td>7</td><td>pdf.service + 1-page test</td></tr>
+    <tr><td>Auth &amp; security</td><td>8</td><td>Ownership 403, AES-GCM tokens, sanitising, rate limits</td></tr>
+    <tr><td>UI / UX</td><td>8</td><td>Skeletons, empty/error states, toasts, 360px responsive</td></tr>
+    <tr><td>Code, deploy &amp; docs</td><td>5</td><td>Services layer, README, .env.example, seed, Swagger</td></tr>
+    <tr><td>Bonus</td><td>+10</td><td>GitHub OAuth, OG image generator, analytics referrers</td></tr></table>
+</section>
+</body></html>
