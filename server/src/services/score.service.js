@@ -12,7 +12,13 @@ const DAY = 24 * 60 * 60 * 1000;
 const FEATURED_COUNT = 6;
 const README_CANDIDATES = 12;
 
-const isExcluded = (repo) => !!(repo.isFork || repo.archived || !repo.size);
+const isExcluded = (repo) => !!(repo.isFork || repo.archived || !repo.size || repo.isProfileReadme);
+
+/** The special <login>/<login> repo is a profile README, not a project — mark it so it is never ranked. */
+function markProfileRepo(repos, login) {
+  const l = String(login || '').toLowerCase();
+  return repos.map((r) => (String(r.name).toLowerCase() === l ? { ...r, isProfileReadme: true } : r));
+}
 
 function starScore(stars) {
   return Math.min(1, Math.log10((stars || 0) + 1) / Math.log10(101));
@@ -90,6 +96,7 @@ module.exports = {
   FEATURED_COUNT,
   README_CANDIDATES,
   isExcluded,
+  markProfileRepo,
   starScore,
   recency,
   readmeQuality,

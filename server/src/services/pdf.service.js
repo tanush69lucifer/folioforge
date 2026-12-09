@@ -6,9 +6,23 @@
 const PDFDocument = require('pdfkit');
 
 const PAGE = { size: 'A4', margin: 44 };
+
+/** Standard PDF fonts (WinAnsi) cannot draw emoji/CJK -> they turn into garbage like "Ø=Ý". Keep Latin-1 + common punctuation only. */
+function pdfSafe(text) {
+  return String(text || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2022\u2026]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/** Deep-clean every string in the resume data before drawing. */
+const safeData = (v) => (typeof v === 'string' ? pdfSafe(v) : Array.isArray(v) ? v.map(safeData) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /url|link/i.test(k) ? x : safeData(x)])) : v);
 const COLORS = { text: '#111827', muted: '#4B5563', rule: '#D1D5DB', accent: '#1F2937' };
 
-function buildResume(data, stream) {
+function buildResume(raw, stream) {
+  const data = safeData(raw);
   const doc = new PDFDocument({ size: PAGE.size, margins: { top: PAGE.margin, bottom: PAGE.margin, left: PAGE.margin, right: PAGE.margin }, info: { Title: `${data.name} — Resume`, Author: data.name, Subject: 'Resume', Creator: 'FolioForge' } });
   doc.pipe(stream);
 
@@ -105,4 +119,4 @@ function buildResume(data, stream) {
   return doc;
 }
 
-module.exports = { buildResume };
+module.exports = { buildResume, pdfSafe };

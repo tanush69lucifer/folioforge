@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { z } = require('zod');
 const env = require('../config/env');
-const { cleanText } = require('../utils/sanitize');
+const { cleanText, decodeEntities } = require('../utils/sanitize');
 
 const PROMPT_DIR = path.resolve(__dirname, '../../prompts');
 const loadPrompt = (f) => fs.readFileSync(path.join(PROMPT_DIR, f), 'utf8');
@@ -112,7 +112,7 @@ const KNOWN_TECH = [
 ];
 
 function stripMarkdown(md) {
-  return String(md)
+  return decodeEntities(String(md))
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/```[\s\S]*?```/g, ' ')
@@ -167,10 +167,13 @@ function localDescribe(p) {
   return { name: p.name, description, tags, source: 'local', lowConfidence };
 }
 
+const NOT_A_ROLE = new Set(['Other', 'Jupyter Notebook', 'HTML', 'CSS', 'SCSS', 'Shell', 'Dockerfile', 'Makefile', 'Batchfile', 'PowerShell', 'TeX', 'Markdown']);
+const NOTEBOOK_AS = { 'Jupyter Notebook': 'Python' };
+
 function localBio(profile, languages, projects) {
-  const langs = Object.keys(languages || {}).filter((l) => l !== 'Other').slice(0, 3);
+  const langs = [...new Set(Object.keys(languages || {}).filter((l) => l !== 'Other').map((l) => NOTEBOOK_AS[l] || l))].slice(0, 3);
   const name = profile.name || profile.login;
-  const main = langs[0] || 'software';
+  const main = Object.keys(languages || {}).map((l) => NOTEBOOK_AS[l] || l).find((l) => !NOT_A_ROLE.has(l)) || 'Software';
   const headline = truncateWords(`${main} developer${profile.company ? ` at ${cleanText(profile.company, 40).replace(/^@/, '')}` : ''} building things that ship`, 80);
   const lines = [
     profile.bio ? cleanText(profile.bio, 160) : `I'm ${name}, a developer${profile.location ? ` based in ${cleanText(profile.location, 40)}` : ''}.`,

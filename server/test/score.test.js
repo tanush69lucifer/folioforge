@@ -65,3 +65,10 @@ test('languages: non-fork only, top 6 + Other', () => {
   assert.ok(out.Other > 0);
   assert.equal(out.Forked, undefined);
 });
+
+test('profile README repo (<login>/<login>) is never ranked as a project', () => {
+  const repos = s.markProfileRepo([repo({ id: 1, name: 'Tanush69Lucifer', stars: 50 }), repo({ id: 2, name: 'app' })], 'tanush69lucifer');
+  const { ranked, excluded } = s.rankRepos(repos, {}, NOW);
+  assert.deepEqual(ranked.map((r) => r.name), ['app']);
+  assert.equal(excluded[0].name, 'Tanush69Lucifer');
+});

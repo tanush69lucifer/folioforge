@@ -22,3 +22,9 @@ test('resume is exactly one page even with lots of content', async () => {
   assert.equal(pages, 1);
   assert.ok(pdf.includes('/URI'), 'links are clickable');
 });
+
+test('pdfSafe removes emoji (would render as garbage) and keeps normal punctuation', () => {
+  const { pdfSafe } = require('../src/services/pdf.service');
+  assert.equal(pdfSafe('🔒 CLASSIFIED FILE — tanush.config.ts'), 'CLASSIFIED FILE — tanush.config.ts');
+  assert.equal(pdfSafe('Café “quotes” • done…'), 'Café "quotes" • done…');
+});

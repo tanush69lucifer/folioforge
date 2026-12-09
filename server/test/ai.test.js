@@ -34,3 +34,14 @@ test('HTML/script from READMEs never reaches output', () => {
   const out = ai.localDescribe({ name: 'x', language: 'JS', topics: [], readmeExcerpt: 'Hello <script>alert(1)</script> this is a long enough description of a safe project that does things.' });
   assert.ok(!/<script|alert\(1\)/.test(out.description));
 });
+
+test('HTML entities are decoded, never shown as &nbsp;', () => {
+  const out = ai.localDescribe({ name: 'x', language: 'JS', topics: [], readmeExcerpt: 'A&nbsp;tool &amp; dashboard that keeps &lt;b&gt;your&lt;/b&gt; exam sessions honest with live heuristics.' });
+  assert.ok(!/&nbsp;|&amp;|<b>/.test(out.description), out.description);
+  assert.match(out.description, /A tool & dashboard/);
+});
+
+test('headline never says "Jupyter Notebook developer" or "HTML developer"', () => {
+  const { headline } = ai.localBio({ name: 'T', login: 't' }, { 'Jupyter Notebook': 900, HTML: 500, TypeScript: 300 }, []);
+  assert.match(headline, /^Python developer/);
+});
