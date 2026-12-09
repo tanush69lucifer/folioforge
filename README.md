@@ -6,7 +6,7 @@
 | Name | Roll No. | GitHub | Primary responsibility |
 |------|----------|--------|------------------------|
 | Tanush Bhardwaj | 2415800083 | [tanush69lucifer](https://github.com/tanush69lucifer) | Backend lead: GitHub service (pagination, ETags, quota), caching, generation job + SSE, models, security middleware |
-| Tanisha Tayal | | [tanishatayal06](https://github.com/tanishatayal06) | AI / data: scoring algorithm, README cleaning, AI prompts + Zod + fallbacks, resume PDF, sync merge, seed data |
+| Tanisha Tayal |2415800082 | [tanishatayal06](https://github.com/tanishatayal06) | AI / data: scoring algorithm, README cleaning, AI prompts + Zod + fallbacks, resume PDF, sync merge, seed data |
 | Tanya Goyal | | [Tanyagoyal14](https://github.com/Tanyagoyal14) | Frontend lead: 3 templates, charts, public page (ISR, SEO, OG image, sitemap), preview page |
 | Malik | | [codermalik9119-ui](https://github.com/codermalik9119-ui) | Full-stack: auth + GitHub OAuth, validators, editor (drag-reorder, autosave, undo, live preview), generation UI |
 | Sumit Chaudhary | | [sumit-chaudhary11](https://github.com/sumit-chaudhary11) | Full-stack: design system, landing, dashboard, analytics, admin, routes, Swagger |
