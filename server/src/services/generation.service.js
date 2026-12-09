@@ -73,7 +73,7 @@ async function getSnapshot(username, client, { force = false, step = () => {} } 
   const login = profile.login || uname;
   const reposRes = await client.listRepos(login, etags.repos);
   const prevById = new Map((previous?.repos || []).map((r) => [r.id, r]));
-  let repos = reposRes.notModified ? previous.repos.map((r) => (r.toObject ? r.toObject() : r)) : reposRes.data;
+  let repos = score.markProfileRepo(reposRes.notModified ? previous.repos.map((r) => (r.toObject ? r.toObject() : r)) : reposRes.data, login);
   step('FETCH_REPOS', 'done', { ms: Date.now() - t, count: repos.length, notModified: !!reposRes.notModified });
 
   // Score without READMEs, then fetch READMEs only for the top ~12 candidates.
@@ -126,7 +126,7 @@ async function getSnapshot(username, client, { force = false, step = () => {} } 
 /** Rank + AI. Returns ready-to-store project objects and copy. */
 async function buildContent(snapshot, step = () => {}) {
   let t = Date.now();
-  const repos = snapshot.repos.map((r) => (r.toObject ? r.toObject() : r));
+  const repos = score.markProfileRepo(snapshot.repos.map((r) => (r.toObject ? r.toObject() : r)), snapshot.profile?.login);
   const { ranked, featured, excluded } = score.rankRepos(repos);
   step('SCORE', 'done', { ms: Date.now() - t, eligible: ranked.length, excluded: excluded.length, featured: featured.length });
 
