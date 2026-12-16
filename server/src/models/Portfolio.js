@@ -97,4 +97,11 @@ const portfolioSchema = new mongoose.Schema(
   { timestamps: true, minimize: false }
 );
 
+// Any write to a portfolio clears the public response cache, so visitors never see stale data.
+const publicCache = require('../utils/publicCache');
+portfolioSchema.post('save', () => publicCache.clear());
+for (const op of ['findOneAndUpdate', 'updateOne', 'updateMany', 'deleteOne', 'deleteMany', 'findOneAndDelete']) {
+  portfolioSchema.post(op, () => publicCache.clear());
+}
+
 module.exports = mongoose.model('Portfolio', portfolioSchema);

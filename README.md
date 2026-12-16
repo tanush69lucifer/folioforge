@@ -77,6 +77,7 @@ Seeded public pages: `/u/aarav`, `/u/meera`, `/u/kabir`.
 - [x] AN-1 Views/day (deduped by hashed visitor), resume downloads, top clicked projects, referrers
 - [x] ADM-1 KPIs, quota chart, generation log, users, portfolio takedown/restore, template toggles
 - [x] PRE-1 Visitor preview (unsaved, 3/hour/IP)
+- [x] PERF-1 Public portfolio responses cached in memory for 60 s (cleared on any portfolio write, `X-Cache: HIT/MISS`) + gzip on JSON (SSE stream excluded)
 - [x] PRIV-1 **Optional private repos mode**: read-only GitHub App, user picks repos, token revoked immediately, names/metadata only (see below)
 - [ ] EXP-1 Static HTML zip export (not done)
 - [ ] AI-2 README improver (not done)

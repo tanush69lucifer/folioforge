@@ -5,6 +5,7 @@ const { visitorHash } = require('../utils/crypto');
 const { Portfolio, Event, Template } = require('../models');
 const { toPublic } = require('../services/presenter');
 const { buildResume } = require('../services/pdf.service');
+const publicCache = require('../utils/publicCache');
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -34,15 +35,24 @@ function visitorOf(req) {
 }
 
 async function getPublic(req, res) {
-  const p = await findPublished(req.params.slug);
+  const slug = String(req.params.slug).toLowerCase();
+  let cached = publicCache.get(slug);
+  if (!cached) {
+    const p = await findPublished(slug); // 404s are never cached
+    cached = { body: JSON.stringify({ success: true, data: toPublic(p) }), id: p._id };
+    publicCache.set(slug, cached.body, cached.id);
+    res.set('X-Cache', 'MISS');
+  } else {
+    res.set('X-Cache', 'HIT');
+  }
   if (req.query.track === '1') {
     const hash = visitorOf(req);
     const day = today();
     // A view counts once per visitor per day
-    const exists = await Event.exists({ portfolioId: p._id, type: 'VIEW', visitorHash: hash, day });
-    if (!exists) await Event.create({ portfolioId: p._id, type: 'VIEW', visitorHash: hash, day, referrer: referrerHost(req) });
+    const exists = await Event.exists({ portfolioId: cached.id, type: 'VIEW', visitorHash: hash, day });
+    if (!exists) await Event.create({ portfolioId: cached.id, type: 'VIEW', visitorHash: hash, day, referrer: referrerHost(req) });
   }
-  ok(res, toPublic(p));
+  res.status(200).type('application/json').send(cached.body);
 }
 
 async function resume(req, res) {
