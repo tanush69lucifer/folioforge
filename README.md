@@ -140,11 +140,22 @@ Swagger UI is at **`/api/docs`** and the raw spec at `/api/openapi.json`. All re
 | POST | /private/start → `{ url }` · /private/select | Creator |
 | GET | /private/callback (GitHub redirect) | Public (state-checked) |
 | DELETE | /private (remove all private data) | Creator |
+| POST · GET · DELETE | /private/device · /private/device/:id (scan-to-connect) | Creator |
+| DELETE | /private/repos/:repoId (hide one) | Creator |
 
 ## Private repos mode (optional)
 Public mode works exactly as before and needs nothing extra. Private mode is an opt-in button on **Generate → Include private repos**.
 
-**How it works**
+**Scan with phone (default)**
+1. Type the username, tick **🔒 Also include private repos**, click Generate. The public portfolio is generated exactly as before.
+2. A **QR code + 8-character code** appears. The owner scans it, enters the code on GitHub and taps **Authorize** (GitHub Device Flow).
+3. First time only: a second QR opens the app's install page, where they pick which repos to share and tap **Install**.
+4. The laptop polls in the background (respecting GitHub's interval), checks the approving account **is** that username, saves every shared repo automatically and revokes the token. A different account → nothing is saved.
+5. Hide single repos or remove everything on **Private repos**.
+
+Requires **Enable Device Flow** ticked in the GitHub App settings.
+
+**Approve in this browser (alternative)**
 1. The creator clicks **Connect GitHub (read-only)** and approves on github.com (we never see a password).
 2. On GitHub they install our app on **only the repos they choose**.
 3. The server exchanges the code for a short-lived token, reads repo **names, language, stars, dates** and the private contribution count, then **revokes the token immediately** (`DELETE /applications/{client_id}/token`). The token is never stored or logged.
@@ -158,7 +169,7 @@ Public mode works exactly as before and needs nothing extra. Private mode is an 
 2. Name it (e.g. `FolioForge Private`), Homepage URL `http://localhost:3000`.
 3. **Callback URL:** `http://localhost:5000/api/v1/private/callback`.
 4. **Setup URL:** `http://localhost:3000/app/private?status=installed`, and tick **Redirect on update**.
-5. **Webhook:** untick *Active*.
+5. Tick **Enable Device Flow**. **Webhook:** untick *Active*.
 6. **Permissions:** Repository → **Metadata: Read-only** only. Nothing else.
 7. **Where can this app be installed:** Any account. Click **Create GitHub App**.
 8. Copy the **Client ID**, click **Generate a new client secret**, and note the app's URL name (`github.com/apps/<slug>`).

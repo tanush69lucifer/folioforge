@@ -42,6 +42,12 @@ module.exports = {
     '/private/callback': { get: ep('Private repos', 'GitHub redirect: reads metadata, REVOKES the token, redirects to the app', { query: ['code', 'state', 'setup_action'] }) },
     '/private/pending': { get: ep('Private repos', 'Checklist data waiting for selection (15 min)', { auth: true, responses: { 200: { description: 'OK' }, 404: { description: 'Nothing pending' } } }) },
     '/private/select': { post: ep('Private repos', 'Save only the ticked private repos', { auth: true, body: obj({ repoIds: { type: 'array', items: { type: 'integer' } }, showStats: { type: 'boolean' } }, ['repoIds']), responses: { 200: { description: 'Saved' }, 409: { description: 'Review expired' } } }) },
+    '/private/device': { post: ep('Private repos', 'Scan-to-connect: start GitHub Device Flow → { id, userCode, verificationUri }', { auth: true, body: obj({ username: { type: 'string', example: 'tanush69lucifer' } }, ['username']), responses: { 201: { description: 'Started' }, 400: { description: 'Portfolio is for another username' } } }) },
+    '/private/device/{id}': {
+      get: ep('Private repos', 'Poll: waiting | needs_install | done | wrong_account | denied | expired | error', { auth: true, params: ['id'] }),
+      delete: ep('Private repos', 'Cancel the QR session (revokes any token)', { auth: true, params: ['id'] }),
+    },
+    '/private/repos/{repoId}': { delete: ep('Private repos', 'Hide one private repo', { auth: true, params: ['repoId'] }) },
     '/private': { delete: ep('Private repos', 'Remove all stored private data', { auth: true }) },
     '/generations': { post: ep('Generation', 'Start generation → jobId', { auth: true, body: obj({ username: { type: 'string', example: 'torvalds' } }, ['username']), responses: { 202: { description: 'Started' }, 409: { description: 'Already generating' } } }) },
     '/generations/{jobId}/stream': { get: ep('Generation', 'SSE progress stream (event: step | complete | error)', { auth: true, params: ['jobId'] }) },

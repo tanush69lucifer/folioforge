@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
+import PrivateQR from '@/components/PrivateQR';
 
 const MESSAGES = {
   denied: ['alert-warn', 'You cancelled on GitHub. Nothing was read or saved.'],
@@ -24,6 +25,7 @@ function PrivateRepos() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
+  const [showQR, setShowQR] = useState(false);
 
   const loadStatus = useCallback(async () => {
     const { data } = await api('/private/status');
@@ -88,6 +90,14 @@ function PrivateRepos() {
       setReview(null);
       await loadStatus();
     } catch (e) { setError(e.message); } finally { setBusy(''); }
+  };
+
+  const hideOne = async (repoId) => {
+    try {
+      await api(`/private/repos/${repoId}`, { method: 'DELETE' });
+      toast('Hidden from your portfolio');
+      await loadStatus();
+    } catch (e) { setError(e.message); }
   };
 
   if (!status) return <div className="grid"><div className="skeleton" style={{ height: 40, width: 280 }} /><div className="skeleton" style={{ height: 200 }} /></div>;
@@ -183,6 +193,12 @@ function PrivateRepos() {
         </div>
       )}
 
+      {showQR && status.username && (
+        <div style={{ marginBottom: 16 }}>
+          <PrivateQR username={status.username} onDone={() => loadStatus()} onClose={() => { setShowQR(false); loadStatus(); }} />
+        </div>
+      )}
+
       {status.configured && status.hasPortfolio && !review && back !== 'needs_install' && (
         <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', alignItems: 'start' }}>
           <div className="card">
@@ -191,11 +207,12 @@ function PrivateRepos() {
               <li>You approve on <b>github.com</b>; we never see your password.</li>
               <li>Read-only: repo <b>names, language, stars, dates</b>. Never code.</li>
               <li>Access is <b>revoked right after</b> we read the list.</li>
-              <li>Only the repos you tick are saved. Remove them anytime.</li>
+              <li>Shared repos appear automatically. Hide any of them anytime.</li>
             </ul>
-            <button className="btn btn-lime" onClick={connect} disabled={busy === 'connect'} style={{ marginTop: 6 }}>
-              {busy === 'connect' ? <span className="spinner" /> : 'Connect GitHub (read-only)'}
-            </button>
+            <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
+              <button className="btn btn-lime" onClick={() => setShowQR(true)}>📱 Scan with phone</button>
+              <button className="btn btn-ghost btn-sm" onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? <span className="spinner" /> : 'or approve in this browser'}</button>
+            </div>
           </div>
 
           <div className="card">
@@ -210,7 +227,12 @@ function PrivateRepos() {
                   {saved.connectedAt ? ` · updated ${timeAgo(saved.connectedAt)}` : ''}
                 </p>
                 <ul className="checklist">
-                  {saved.repos.map((r) => <li key={r.repoId}>🔒 <b>{r.name}</b><span className="meta">{r.language}</span></li>)}
+                  {saved.repos.map((r) => (
+                    <li key={r.repoId}>🔒 <b>{r.name}</b>
+                      <span className="meta">{r.language}</span>
+                      <button type="button" className="btn btn-ghost btn-sm" aria-label={`Hide ${r.name}`} onClick={() => hideOne(r.repoId)}>Hide</button>
+                    </li>
+                  ))}
                 </ul>
                 <button className="btn btn-danger btn-sm" style={{ marginTop: 12 }} onClick={removeAll} disabled={busy === 'remove'}>Remove my private data</button>
               </>

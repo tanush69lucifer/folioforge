@@ -26,6 +26,7 @@ async function status(req, res) {
     configured: priv.isConfigured(),
     installUrl: priv.installUrl(),
     hasPortfolio: !!p?.githubUsername,
+    username: p?.githubUsername || '',
     pending: !!priv.getPending(req.user._id),
     saved: savedView(p),
   });

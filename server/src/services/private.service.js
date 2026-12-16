@@ -154,6 +154,44 @@ async function collect(code) {
   }
 }
 
+// ---------------- Device Flow (QR + code on the owner's phone) ----------------
+const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
+
+/** Step 1: ask GitHub for a user code. No secret needed for device flow. */
+async function requestDeviceCode() {
+  const res = await ghFetch(`${env.GITHUB_WEB_BASE}/login/device/code`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GHAPP_CLIENT_ID }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (j.error === 'device_flow_disabled') throw new ApiError(501, 'DEVICE_FLOW_DISABLED', 'Turn on "Enable Device Flow" in the GitHub App settings.');
+  if (!j.device_code) throw new ApiError(502, 'GITHUB_ERROR', 'GitHub did not return a code. Try again.');
+  return {
+    deviceCode: j.device_code,
+    userCode: j.user_code,
+    verificationUri: j.verification_uri || `${env.GITHUB_WEB_BASE}/login/device`,
+    expiresIn: j.expires_in || 900,
+    interval: j.interval || 5,
+  };
+}
+
+/** Step 2: one poll. Returns { token } | { pending } | { slowDown } | { expired } | { denied }. */
+async function pollDeviceToken(deviceCode) {
+  const res = await ghFetch(`${env.GITHUB_WEB_BASE}/login/oauth/access_token`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GHAPP_CLIENT_ID, device_code: deviceCode, grant_type: DEVICE_GRANT }),
+  }, { retries: 0 });
+  const j = await res.json().catch(() => ({}));
+  if (j.access_token) return { token: j.access_token };
+  if (j.error === 'authorization_pending') return { pending: true };
+  if (j.error === 'slow_down') return { slowDown: true, interval: j.interval };
+  if (j.error === 'expired_token') return { expired: true };
+  if (j.error === 'access_denied') return { denied: true };
+  return { pending: true, warning: j.error || `status ${res.status}` };
+}
+
 function setPending(userId, data) {
   pending.set(String(userId), { ...data, expiresAt: Date.now() + PENDING_TTL_MS });
 }
@@ -170,5 +208,5 @@ const clearPending = (userId) => pending.delete(String(userId));
 
 module.exports = {
   isConfigured, installUrl, authorizeUrl, ghFetch, exchangeCode, revokeToken, readPrivateData, collect,
-  setPending, getPending, clearPending, shapeRepo,
+  setPending, getPending, clearPending, shapeRepo, requestDeviceCode, pollDeviceToken,
 };

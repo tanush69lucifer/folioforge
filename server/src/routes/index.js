@@ -10,6 +10,7 @@ const pf = require('../controllers/portfolio.controller');
 const pub = require('../controllers/public.controller');
 const admin = require('../controllers/admin.controller');
 const priv = require('../controllers/private.controller');
+const device = require('../controllers/device.controller');
 
 const r = express.Router();
 const creator = [requireAuth, requireRole('CREATOR')];
@@ -49,6 +50,10 @@ r.get('/private/callback', h(priv.callback));
 r.get('/private/pending', creator, h(priv.getPending));
 r.post('/private/select', creator, validate(v.privateSelect), h(priv.select));
 r.delete('/private', creator, h(priv.remove));
+r.post('/private/device', creator, authLimiter, validate(v.usernameBody), h(device.start));
+r.get('/private/device/:id', creator, h(device.poll));
+r.delete('/private/device/:id', creator, h(device.cancel));
+r.delete('/private/repos/:repoId', creator, h(device.removeOne));
 
 // ---- Public ----
 r.get('/public/portfolios', h(pub.showcase));
