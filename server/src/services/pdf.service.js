@@ -95,6 +95,13 @@ function buildResume(raw, stream) {
     }
   }
 
+  // ---- Private projects (opt-in, names only) ----
+  const priv = (data.privateProjects || []).slice(0, 6);
+  if (priv.length && section('Private projects')) {
+    para(priv.map((x) => (x.language ? `${x.title} (${x.language})` : x.title)).join(' · '));
+    para('Private repositories — code available on request.', { size: 8.6, color: COLORS.muted });
+  }
+
   // ---- Experience / Education / Achievements ----
   const order = [['EXPERIENCE', 'Experience'], ['EDUCATION', 'Education'], ['ACHIEVEMENT', 'Achievements']];
   for (const [type, label] of order) {

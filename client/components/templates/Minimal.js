@@ -73,6 +73,21 @@ export default function Minimal({ data, preview = false }) {
           </section>
         )}
 
+        {data.privateProjects?.length > 0 && (
+          <section className="m-section">
+            <h2>Private work</h2>
+            <ul className="m-other m-private">
+              {data.privateProjects.map((p) => (
+                <li key={p.id}>
+                  <span className="m-private-name">🔒 {p.title}</span>
+                  <span className="m-other-desc">{p.description || [p.language, 'Private repository'].filter(Boolean).join(' · ')}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="m-private-note">Private repositories — code available on request.</p>
+          </section>
+        )}
+
         {data.languages.length > 0 && (
           <section className="m-section">
             <h2>Languages</h2>
@@ -90,7 +105,7 @@ export default function Minimal({ data, preview = false }) {
 
         {data.contributions && (
           <section className="m-section">
-            <h2>{data.contributions.total} contributions this year</h2>
+            <h2>{data.contributions.total} contributions this year{data.privateStats?.contributions ? ` (+${data.privateStats.contributions} private)` : ''}</h2>
             <Heatmap contributions={data.contributions} accent={data.theme?.accent} />
           </section>
         )}
@@ -111,7 +126,7 @@ export default function Minimal({ data, preview = false }) {
 
         <footer className="m-cta">
           <TrackedLink slug={slug} type="RESUME_DOWNLOAD" href={resumeUrl(data.slug)} className="m-btn" download>Download resume</TrackedLink>
-          <Footer />
+          <Footer data={data} />
         </footer>
       </div>
     </div>

@@ -219,3 +219,5 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; min-width
   .device.mobile { width: 100%; max-width: 390px; }
   .preview-stage { padding: 10px; }
 }
+
+.checklist input[type='checkbox'], .card input[type='checkbox'] { accent-color: var(--lime); width: 16px; height: 16px; flex-shrink: 0; }

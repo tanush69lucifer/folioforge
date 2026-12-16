@@ -22,6 +22,12 @@ const env = {
   GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID || '',
   GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET || '',
   GITHUB_API_BASE: process.env.GITHUB_API_BASE || 'https://api.github.com',
+  GITHUB_WEB_BASE: process.env.GITHUB_WEB_BASE || 'https://github.com',
+  // Optional GitHub App (read-only Metadata) for the "include private repos" mode
+  GHAPP_SLUG: process.env.GHAPP_SLUG || '',
+  GHAPP_CLIENT_ID: process.env.GHAPP_CLIENT_ID || '',
+  GHAPP_CLIENT_SECRET: process.env.GHAPP_CLIENT_SECRET || '',
+  PRIVATE_TIMEOUT_MS: num(process.env.PRIVATE_TIMEOUT_MS, 10000),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   GROQ_API_KEY: process.env.GROQ_API_KEY || '',

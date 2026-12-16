@@ -167,3 +167,11 @@
   .t-typed { font-size: 26px; }
   .t-pre { font-size: 10.5px; }
 }
+
+/* ---------------- Private work (opt-in, no links) ---------------- */
+.m-private-name { font-weight: 600; }
+.m-private-note { margin: 12px 0 0; font-size: 13px; color: var(--mut); font-style: italic; }
+.b-mini-private { cursor: default; }
+.b-mini-private em { font-style: normal; font-size: 12px; opacity: .6; margin-top: 4px; }
+.b-private-note { margin: 10px 0 0; font-size: 13px; opacity: .65; }
+.t-private .t-perm { color: #f87171; }

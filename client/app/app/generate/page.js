@@ -70,6 +70,12 @@ function Generate() {
             <button className="btn btn-lime" disabled={phase === 'running'}>{phase === 'running' ? <span className="spinner" /> : phase === 'idle' ? 'Generate' : 'Run again'}</button>
           </div>
           <p className="hint" style={{ marginTop: 10 }}>Re-generating keeps every edit you made. Repeating within 24h uses the cache — <b>0 GitHub calls</b>.</p>
+          <div className="alert alert-info" style={{ marginTop: 12 }}>
+            <div>
+              <b>🔒 Got private repos?</b> Optional: show the ones you pick (names only, never code).{' '}
+              <Link href="/app/private" style={{ textDecoration: 'underline' }}>Include private repos →</Link>
+            </div>
+          </div>
           {error && (
             <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">
               <div>

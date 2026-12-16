@@ -9,6 +9,7 @@ const gen = require('../controllers/generation.controller');
 const pf = require('../controllers/portfolio.controller');
 const pub = require('../controllers/public.controller');
 const admin = require('../controllers/admin.controller');
+const priv = require('../controllers/private.controller');
 
 const r = express.Router();
 const creator = [requireAuth, requireRole('CREATOR')];
@@ -40,6 +41,14 @@ r.get('/portfolios/me/analytics', creator, h(pf.analytics));
 r.get('/portfolios/slug-check', creator, h(pf.checkSlug));
 r.get('/portfolios/:id', requireAuth, h(pf.getById));
 r.patch('/portfolios/:id', creator, validate(v.updatePortfolio), h(pf.updateById));
+
+// ---- Private repos (optional, opt-in) ----
+r.get('/private/status', creator, h(priv.status));
+r.post('/private/start', creator, authLimiter, h(priv.start));
+r.get('/private/callback', h(priv.callback));
+r.get('/private/pending', creator, h(priv.getPending));
+r.post('/private/select', creator, validate(v.privateSelect), h(priv.select));
+r.delete('/private', creator, h(priv.remove));
 
 // ---- Public ----
 r.get('/public/portfolios', h(pub.showcase));

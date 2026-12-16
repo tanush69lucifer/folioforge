@@ -101,6 +101,10 @@ const takedown = z.object({
 }).refine((v) => v.action === 'RESTORE' || (v.reason && v.reason.length >= 5), { message: 'A reason (min 5 chars) is required to take down', path: ['reason'] });
 
 const userAdmin = z.object({ isActive: z.boolean() });
+const privateSelect = z.object({
+  repoIds: z.array(z.number().int().positive()).max(30, 'Pick at most 30 private repos'),
+  showStats: z.boolean().default(true),
+}).strict();
 const templateAdmin = z.object({ isActive: z.boolean() });
 
-module.exports = { register, login, usernameBody, updatePortfolio, publish, trackEvent, takedown, userAdmin, templateAdmin, githubUsername };
+module.exports = { register, login, usernameBody, updatePortfolio, publish, trackEvent, takedown, userAdmin, templateAdmin, githubUsername, privateSelect };

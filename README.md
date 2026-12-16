@@ -77,6 +77,7 @@ Seeded public pages: `/u/aarav`, `/u/meera`, `/u/kabir`.
 - [x] AN-1 Views/day (deduped by hashed visitor), resume downloads, top clicked projects, referrers
 - [x] ADM-1 KPIs, quota chart, generation log, users, portfolio takedown/restore, template toggles
 - [x] PRE-1 Visitor preview (unsaved, 3/hour/IP)
+- [x] PRIV-1 **Optional private repos mode**: read-only GitHub App, user picks repos, token revoked immediately, names/metadata only (see below)
 - [ ] EXP-1 Static HTML zip export (not done)
 - [ ] AI-2 README improver (not done)
 
@@ -135,9 +136,43 @@ Swagger UI is at **`/api/docs`** and the raw spec at `/api/openapi.json`. All re
 | GET | /templates · /public/sitemap · /public/portfolios | Public |
 | GET | /admin/stats · /admin/quota · /admin/generations · /admin/users · /admin/portfolios | Admin |
 | PATCH | /admin/portfolios/:id (take down / restore) · /admin/users/:id · /admin/templates/:key | Admin |
+| GET | /private/status · /private/pending | Creator |
+| POST | /private/start → `{ url }` · /private/select | Creator |
+| GET | /private/callback (GitHub redirect) | Public (state-checked) |
+| DELETE | /private (remove all private data) | Creator |
+
+## Private repos mode (optional)
+Public mode works exactly as before and needs nothing extra. Private mode is an opt-in button on **Generate → Include private repos**.
+
+**How it works**
+1. The creator clicks **Connect GitHub (read-only)** and approves on github.com (we never see a password).
+2. On GitHub they install our app on **only the repos they choose**.
+3. The server exchanges the code for a short-lived token, reads repo **names, language, stars, dates** and the private contribution count, then **revokes the token immediately** (`DELETE /applications/{client_id}/token`). The token is never stored or logged.
+4. The creator ticks which repos to show (list kept in memory for 15 min). Only the ticked ones are saved.
+5. Portfolios show them as **🔒 Private work** with no link, in all 3 templates and the resume PDF. **Remove my private data** wipes it.
+
+**Failure handling:** every call has a timeout plus one retry. Denied, expired or failed approvals send the user back with a clear message. Generation, sync and the cache never call this code, so a GitHub problem here can't break a normal portfolio. If revoking fails it is logged and the token still expires on its own.
+
+**One-time setup (about 5 minutes)**
+1. Go to **github.com/settings/apps → New GitHub App**.
+2. Name it (e.g. `FolioForge Private`), Homepage URL `http://localhost:3000`.
+3. **Callback URL:** `http://localhost:5000/api/v1/private/callback`.
+4. **Setup URL:** `http://localhost:3000/app/private?status=installed`, and tick **Redirect on update**.
+5. **Webhook:** untick *Active*.
+6. **Permissions:** Repository → **Metadata: Read-only** only. Nothing else.
+7. **Where can this app be installed:** Any account. Click **Create GitHub App**.
+8. Copy the **Client ID**, click **Generate a new client secret**, and note the app's URL name (`github.com/apps/<slug>`).
+9. Add to `server/.env` and restart:
+   ```
+   GHAPP_SLUG=folioforge-private
+   GHAPP_CLIENT_ID=Iv23li...
+   GHAPP_CLIENT_SECRET=...
+   ```
+For a deployed site, use your real URLs in steps 2–4 (they must match `SERVER_URL` and `CLIENT_URL`).
 
 ## Known Limitations
 - Generation jobs run in-process (no Redis/BullMQ), so a restart marks running jobs FAILED (they can be retried).
 - Language bytes are estimated from repo size × primary language to save API calls.
 - The OAuth token is passed to the client in the URL fragment and stored in localStorage (no refresh-token rotation).
 - EXP-1 (static zip export) and AI-2 (README improver) are not implemented.
+- The private-repos review list is kept in server memory for 15 minutes; a restart in that window means connecting again.
