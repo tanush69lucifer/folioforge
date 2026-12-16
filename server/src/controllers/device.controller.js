@@ -53,6 +53,7 @@ function view(s) {
     installUrl: s.status === 'needs_install' ? priv.installUrl() : undefined,
     scanUrl: s.scanUrl || undefined, // scan-only QR (phone can reach this server)
     phoneOpened: !!s.phoneOpened,
+    installMode: !!s.installMode,
     login: s.login || undefined,
     count: s.count,
     message: s.message,
@@ -90,6 +91,13 @@ async function readWithToken(s) {
   return save(s, data);
 }
 
+/** Installation is the data source: read metadata via the app, save, done. */
+async function finishWithInstallation(s, installationId) {
+  const data = await priv.readViaInstallation(installationId);
+  data.stats.contributions = s.contributions ?? null;
+  return save(s, { ...data, login: s.verifiedLogin });
+}
+
 /** One step of the state machine. Never calls GitHub faster than GitHub's interval. */
 async function advance(s) {
   if (FINAL.has(s.status)) return;
@@ -98,6 +106,12 @@ async function advance(s) {
   s.nextPollAt = Date.now() + s.interval * 1000;
 
   try {
+    if (s.installMode && s.status === 'needs_install' && s.verifiedLogin) {
+      const inst = await priv.findInstallation(s.username);
+      if (inst && inst.login === s.username) await finishWithInstallation(s, inst.id);
+      s.failures = 0;
+      return;
+    }
     if (!s.token) {
       if (!s.deviceCode) return; // scan-only session: the token arrives through the phone's redirect
       const r = await priv.pollDeviceToken(s.deviceCode);
@@ -127,6 +141,17 @@ async function start(req, res) {
   if (!portfolio?.githubUsername) throw ApiError.badRequest('Generate the portfolio first, then add private repos.');
   if (portfolio.githubUsername !== username) throw ApiError.badRequest(`Your portfolio is for @${portfolio.githubUsername}. Generate @${username} first.`);
 
+  // Own GitHub account (signed in to FolioForge with it) + app already installed -> no scan at all.
+  if (priv.hasAppKey() && req.user.githubId && String(req.user.githubUsername || '').toLowerCase() === username) {
+    const inst = await priv.findInstallation(username).catch(() => null);
+    if (inst && inst.login === username) {
+      const own = { id: crypto.randomBytes(12).toString('hex'), userId: String(req.user._id), username, status: 'waiting', verifiedLogin: username, expiresAt: Date.now() + 60000, interval: 5 };
+      sessions.set(own.id, own);
+      await finishWithInstallation(own, inst.id);
+      return ok(res, { ...view(own), auto: true, render: own.render }, 201);
+    }
+  }
+
   // One live session per creator: starting again cancels the old one.
   for (const s of sessions.values()) if (s.userId === String(req.user._id) && !FINAL.has(s.status)) await endSession(s, 'cancelled');
 
@@ -138,9 +163,11 @@ async function start(req, res) {
     if (!scan) throw e; // with scan mode the typed code is only a fallback
   }
   const scanToken = scan ? crypto.randomBytes(16).toString('hex') : null;
+  const installMode = scan && priv.hasAppKey();
   const s = {
     id: crypto.randomBytes(12).toString('hex'),
     scanToken,
+    installMode,
     scanUrl: scan ? `${env.PRIVATE_PUBLIC_URL}/api/v1/private/scan/${scanToken}` : null,
     userId: String(req.user._id),
     username,
@@ -203,6 +230,14 @@ async function scanStart(req, res) {
     return phonePage(res, { icon: '⌛', title: 'This QR has expired', text: 'Ask for a new QR on the laptop and scan again.' });
   }
   s.phoneOpened = true;
+  if (s.installMode) {
+    const inst = await priv.findInstallation(s.username).catch(() => null);
+    s.installationId = inst && inst.login === s.username ? inst.id : null;
+    // Installed before -> silent identity check (GitHub skips the screen). First time -> one "Install" tap.
+    return res.redirect(s.installationId
+      ? priv.authorizeUrl(`scan_${s.scanToken}`, env.PRIVATE_PUBLIC_URL)
+      : priv.installUrlWithState(`scan_${s.scanToken}`));
+  }
   if (s.status === 'needs_install') return res.redirect(priv.installUrl());
   res.redirect(priv.authorizeUrl(`scan_${s.scanToken}`, env.PRIVATE_PUBLIC_URL));
 }
@@ -216,6 +251,10 @@ async function scanCallback(req, res, token) {
     return phonePage(res, { icon: '✋', title: 'Cancelled', text: 'Nothing was read or saved.' });
   }
   try {
+    if (s.installMode) {
+      await installModeCallback(s, req);
+      return phoneResult(res, s);
+    }
     const t = await priv.exchangeCode(String(req.query.code));
     if (s.token) await priv.revokeToken(s.token);
     s.token = t;
@@ -223,10 +262,54 @@ async function scanCallback(req, res, token) {
   } catch (e) {
     await endSession(s, 'error', { message: e.message || 'GitHub did not respond.' });
   }
-  if (s.status === 'needs_install') return res.redirect(priv.installUrl());
+  return phoneResult(res, s);
+}
+
+async function installModeCallback(s, req) {
+  const userToken = await priv.exchangeCode(String(req.query.code));
+  const { login, contributions } = await priv.loginOf(userToken); // revokes the user token
+  if (login !== s.username) {
+    return endSession(s, 'wrong_account', { message: `That phone is signed in to GitHub as @${login}, not @${s.username}. Nothing was saved.` });
+  }
+  s.verifiedLogin = login;
+  s.contributions = contributions;
+  let instId = null;
+  if (req.query.installation_id) {
+    const owner = await priv.installationOwner(req.query.installation_id).catch(() => null);
+    if (owner && owner.login === login) instId = owner.id;
+  }
+  if (!instId) {
+    const inst = await priv.findInstallation(login).catch(() => null);
+    if (inst && inst.login === login) instId = inst.id;
+  }
+  if (!instId) { s.status = 'needs_install'; return; }
+  await finishWithInstallation(s, instId);
+}
+
+function phoneResult(res, s) {
+  if (s.status === 'needs_install') return res.redirect(s.installMode ? priv.installUrlWithState(`scan_${s.scanToken}`) : priv.installUrl());
   if (s.status === 'done') return phonePage(res, { icon: '✅', title: `${s.count} private repo${s.count === 1 ? '' : 's'} added`, text: 'All set. Look at the laptop. You can close this tab.' });
   if (s.status === 'wrong_account') return phonePage(res, { icon: '⚠️', title: 'Wrong GitHub account', text: s.message });
   return phonePage(res, { icon: '⚠️', title: 'Something went wrong', text: s.message || 'Try a new QR.' });
+}
+
+/** /private/callback with installation_id but no usable state: match the waiting session by the installing account. */
+async function installCallback(req, res) {
+  const owner = await priv.installationOwner(req.query.installation_id).catch(() => null);
+  const s = owner && [...sessions.values()]
+    .filter((x) => x.installMode && !FINAL.has(x.status) && x.username === owner.login && x.phoneOpened)
+    .sort((a, b) => b.expiresAt - a.expiresAt)[0];
+  if (!s) return phonePage(res, { icon: '✅', title: 'Installed', text: 'Go back to the laptop and scan the QR again. It will finish instantly.' });
+  if (!req.query.code) {
+    s.status = 'needs_install';
+    return phonePage(res, { icon: '✅', title: 'Installed', text: 'Scan the QR on the laptop once more to finish.' });
+  }
+  try {
+    await installModeCallback(s, req);
+  } catch (e) {
+    await endSession(s, 'error', { message: e.message || 'GitHub did not respond.' });
+  }
+  return phoneResult(res, s);
 }
 
 /** GET /private/phone/installed — GitHub's Setup URL after "Install". */
@@ -234,4 +317,4 @@ async function installedPage(req, res) {
   phonePage(res, { icon: '✅', title: 'Installed', text: 'Your laptop will show your private repos in a few seconds. You can close this tab.', link: `${env.CLIENT_URL}/app/private?status=installed` });
 }
 
-module.exports = { start, poll, cancel, removeOne, scanStart, scanCallback, installedPage, _sessions: sessions, _advance: advance };
+module.exports = { start, poll, cancel, removeOne, scanStart, scanCallback, installCallback, installedPage, _sessions: sessions, _advance: advance };

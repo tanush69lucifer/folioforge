@@ -164,6 +164,17 @@ Requires **Enable Device Flow** ticked in the GitHub App settings.
   3. GitHub App → **Add Callback URL** `https://…/api/v1/private/callback` (keep the localhost one) and set **Setup URL** to `https://…/api/v1/private/phone/installed`. Save.
 - Without `PRIVATE_PUBLIC_URL` the QR + code (device flow) is used, which works on plain localhost.
 
+**One tap, then zero (recommended)** — add the app's identity so the server reads repos through the user's installation:
+1. GitHub App → copy the **App ID**; you already generated a **private key** (`.pem`). Keep the `.pem` **outside** the repo.
+2. Tick **Request user authorization (OAuth) during installation** and save (GitHub hides the Setup URL then; that's fine).
+3. `server/.env`:
+   ```
+   GHAPP_ID=6253861
+   GHAPP_PRIVATE_KEY_PATH=C:\Users\you\keys\folioforge-private.pem
+   ```
+4. Result: **first time** scan → tap **Install** → done. **Every time after** scan → done (GitHub re-checks identity silently). If you signed in to FolioForge with that same GitHub account, there's **no scan at all**.
+- Identity is still proven on every scan (the phone's GitHub login must equal the username) and installation tokens are 1-hour, read-only (metadata) and revoked after each read. Access lasts until the user uninstalls the app on GitHub.
+
 **Approve in this browser (alternative)**
 1. The creator clicks **Connect GitHub (read-only)** and approves on github.com (we never see a password).
 2. On GitHub they install our app on **only the repos they choose**.

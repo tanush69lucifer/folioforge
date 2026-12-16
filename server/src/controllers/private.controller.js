@@ -44,6 +44,7 @@ async function start(req, res) {
 async function callback(req, res) {
   const { code, state, error, setup_action: setupAction } = req.query;
   if (typeof state === 'string' && state.startsWith('scan_')) return require('./device.controller').scanCallback(req, res, state.slice(5));
+  if (priv.hasAppKey() && req.query.installation_id && setupAction && !states.has(state)) return require('./device.controller').installCallback(req, res);
   if (error) return back(res, 'denied');
 
   const s = states.get(state);

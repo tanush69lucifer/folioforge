@@ -24,12 +24,15 @@ export default function PrivateQR({ username, onDone, onClose }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
   const live = useRef(true);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
 
   const begin = useCallback(async () => {
     setError(null); setS(null);
     try {
       const { data } = await api('/private/device', { method: 'POST', body: { username } });
       setS(data);
+      if (data.status === 'done') doneRef.current?.(data.render, data.count);
     } catch (e) {
       setError(e.message);
     }
@@ -44,13 +47,13 @@ export default function PrivateQR({ username, onDone, onClose }) {
         const { data } = await api(`/private/device/${s.id}`);
         if (!live.current) return;
         setS(data);
-        if (data.status === 'done') onDone?.(data.render, data.count);
+        if (data.status === 'done') doneRef.current?.(data.render, data.count);
       } catch (e) {
         if (live.current) setError(e.message);
       }
     }, POLL_MS);
     return () => clearTimeout(timer.current);
-  }, [s, onDone]);
+  }, [s]);
 
   const cancel = async () => {
     clearTimeout(timer.current);
@@ -83,11 +86,20 @@ export default function PrivateQR({ username, onDone, onClose }) {
         <div className="pqr-body">
           <QR text={s.scanUrl} size={200} />
           <div className="pqr-steps">
-            <p style={{ fontSize: 18, margin: '4px 0 10px' }}><b>@{username}</b>: scan with your phone camera, then tap <b>Authorize</b>.</p>
-            <p className="muted" style={{ margin: 0 }}>That&apos;s it. Repos appear here by themselves.</p>
+            {s.installMode ? (
+              <>
+                <p style={{ fontSize: 18, margin: '4px 0 10px' }}><b>@{username}</b>: scan with your phone camera.</p>
+                <p className="muted" style={{ margin: 0 }}>First time: tap <b>Install</b> once. After that: nothing. Repos appear here by themselves.</p>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 18, margin: '4px 0 10px' }}><b>@{username}</b>: scan with your phone camera, then tap <b>Authorize</b>.</p>
+                <p className="muted" style={{ margin: 0 }}>That&apos;s it. Repos appear here by themselves.</p>
+              </>
+            )}
             <div className="row hint" style={{ marginTop: 12 }}>
               <span className="spinner" style={{ width: 16, height: 16 }} />
-              {s.phoneOpened ? 'Opened on the phone · waiting for Authorize…' : `Waiting for scan · expires in ${mins} min`}
+              {s.phoneOpened ? `Opened on the phone · waiting for ${s.installMode ? 'GitHub' : 'Authorize'}…` : `Waiting for scan · expires in ${mins} min`}
             </div>
             {s.userCode && (
               <details style={{ marginTop: 12 }}>
@@ -143,7 +155,7 @@ export default function PrivateQR({ username, onDone, onClose }) {
 
       {s?.status === 'done' && (
         <div className="alert alert-success" style={{ marginTop: 12 }}>
-          <div><b>✅ {s.count} private repo{s.count === 1 ? '' : 's'} added.</b> GitHub access was revoked right after reading the list. Hide any of them from the Private repos page.</div>
+          <div><b>✅ {s.count} private repo{s.count === 1 ? '' : 's'} {s.auto ? 'refreshed from your GitHub (no scan needed)' : 'added'}.</b> Hide any of them from the Private repos page.</div>
         </div>
       )}
 
@@ -160,7 +172,7 @@ export default function PrivateQR({ username, onDone, onClose }) {
         </div>
       )}
 
-      <p className="hint" style={{ marginTop: 12 }}>Read-only: names, language, stars and dates. Never code. The public portfolio works the same with or without this.</p>
+      <p className="hint" style={{ marginTop: 12 }}>Read-only: names, language, stars and dates. Never code. Remove access anytime on GitHub (Settings → Applications). The public portfolio works the same with or without this.</p>
     </div>
   );
 }

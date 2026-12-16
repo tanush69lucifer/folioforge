@@ -206,7 +206,8 @@ function PrivateRepos() {
             <ul className="hint" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
               <li>You approve on <b>github.com</b>; we never see your password.</li>
               <li>Read-only: repo <b>names, language, stars, dates</b>. Never code.</li>
-              <li>Access is <b>revoked right after</b> we read the list.</li>
+              <li>First time: one tap on the phone. After that: automatic.</li>
+              <li>Remove access anytime: GitHub → Settings → Applications.</li>
               <li>Shared repos appear automatically. Hide any of them anytime.</li>
             </ul>
             <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
