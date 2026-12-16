@@ -25,4 +25,4 @@ export function Avatar({ src, name, size = 96, className = '' }) {
 }
 
 export const sectionOf = (data, type) => data.sections?.find((s) => s.type === type && s.items?.length);
-export const Footer = () => <p className="tpl-footnote">Generated from public GitHub data · Built with FolioForge</p>;
+export const Footer = ({ data } = {}) => <p className="tpl-footnote">{data?.privateProjects?.length ? 'Generated from GitHub data the owner chose to share' : 'Generated from public GitHub data'} · Built with FolioForge</p>;

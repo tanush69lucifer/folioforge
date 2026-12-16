@@ -1,0 +1,172 @@
+/**
+ * Private repos mode (optional, opt-in).
+ *
+ * Flow: user approves our read-only GitHub App on github.com -> we exchange the code for a
+ * short-lived user token -> read private repo metadata (names, language, stars, dates) and the
+ * private contribution count -> REVOKE the token immediately. The token is never stored.
+ *
+ * Every call here has a timeout and one retry. Nothing in this file is on the normal
+ * generation path, so a failure here can never break a public-only portfolio.
+ */
+const env = require('../config/env');
+const ApiError = require('../utils/ApiError');
+const { cleanText } = require('../utils/sanitize');
+
+const MAX_REPOS = 200;
+const PENDING_TTL_MS = 15 * 60 * 1000;
+const pending = new Map(); // userId -> { repos, stats, expiresAt }   (selection screen data, never the token)
+
+const isConfigured = () => !!(env.GHAPP_SLUG && env.GHAPP_CLIENT_ID && env.GHAPP_CLIENT_SECRET);
+const installUrl = () => (env.GHAPP_SLUG ? `${env.GITHUB_WEB_BASE}/apps/${env.GHAPP_SLUG}/installations/new` : null);
+
+function authorizeUrl(state) {
+  const params = new URLSearchParams({
+    client_id: env.GHAPP_CLIENT_ID,
+    redirect_uri: `${env.SERVER_URL}/api/v1/private/callback`,
+    state,
+  });
+  return `${env.GITHUB_WEB_BASE}/login/oauth/authorize?${params}`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** fetch with timeout + one retry on network errors / 5xx. Returns the Response or throws ApiError. */
+async function ghFetch(url, opts = {}, { retries = 1 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(env.PRIVATE_TIMEOUT_MS) });
+      if (res.status >= 500 && attempt < retries) {
+        await sleep(400);
+        continue;
+      }
+      return res;
+    } catch {
+      if (attempt < retries) {
+        await sleep(400);
+        continue;
+      }
+      throw new ApiError(503, 'GITHUB_UNAVAILABLE', 'GitHub is not reachable right now. Please try again.');
+    }
+  }
+}
+
+const apiHeaders = (token) => ({
+  Accept: 'application/vnd.github+json',
+  Authorization: `Bearer ${token}`,
+  'User-Agent': 'FolioForge-Portfolio-Generator',
+  'X-GitHub-Api-Version': '2022-11-28',
+});
+
+async function exchangeCode(code) {
+  const res = await ghFetch(`${env.GITHUB_WEB_BASE}/login/oauth/access_token`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GHAPP_CLIENT_ID, client_secret: env.GHAPP_CLIENT_SECRET, code }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!json.access_token) throw new ApiError(400, 'PRIVATE_CODE_INVALID', 'GitHub approval expired or was cancelled. Please try again.');
+  return json.access_token;
+}
+
+/** Best effort: the token is deleted on GitHub's side right after we read the data. */
+async function revokeToken(token) {
+  try {
+    const basic = Buffer.from(`${env.GHAPP_CLIENT_ID}:${env.GHAPP_CLIENT_SECRET}`).toString('base64');
+    const res = await ghFetch(`${env.GITHUB_API_BASE}/applications/${env.GHAPP_CLIENT_ID}/token`, {
+      method: 'DELETE',
+      headers: { ...apiHeaders(token), Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ access_token: token }),
+    });
+    if (res.status !== 204) console.warn(`[private] token revoke returned ${res.status} (token will still expire on its own)`);
+    return res.status === 204;
+  } catch {
+    console.warn('[private] token revoke failed (token will still expire on its own)');
+    return false;
+  }
+}
+
+async function getJson(path, token) {
+  const res = await ghFetch(`${env.GITHUB_API_BASE}${path}`, { headers: apiHeaders(token) });
+  if (res.status === 401) throw new ApiError(401, 'PRIVATE_TOKEN_INVALID', 'GitHub approval expired. Please connect again.');
+  if (res.status === 403 || res.status === 429) throw ApiError.tooMany('GITHUB_RATE_LIMITED', 'GitHub is rate limiting right now. Try again in a minute.');
+  if (!res.ok) throw new ApiError(502, 'GITHUB_ERROR', `GitHub returned ${res.status}`);
+  return res.json();
+}
+
+const shapeRepo = (r) => ({
+  repoId: r.id,
+  name: cleanText(r.name, 100),
+  owner: cleanText(r.owner?.login || '', 39),
+  description: cleanText(r.description || '', 300),
+  language: r.language || '',
+  stars: r.stargazers_count || 0,
+  updatedAt: r.pushed_at || r.updated_at || null,
+});
+
+/** Private contributions (last year). Optional: null when GitHub doesn't give it. */
+async function privateContributions(token) {
+  try {
+    const res = await ghFetch(`${env.GITHUB_API_BASE}/graphql`, {
+      method: 'POST',
+      headers: { ...apiHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'query { viewer { contributionsCollection { restrictedContributionsCount } } }' }),
+    }, { retries: 0 });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const n = json?.data?.viewer?.contributionsCollection?.restrictedContributionsCount;
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads everything the user shared with the app.
+ * @returns {{ needsInstall: boolean, repos: object[], stats: { totalPrivate, contributions } }}
+ */
+async function readPrivateData(token) {
+  const inst = await getJson('/user/installations?per_page=100', token);
+  const installations = inst.installations || [];
+  if (!installations.length) return { needsInstall: true, repos: [], stats: { totalPrivate: 0, contributions: null } };
+
+  const seen = new Map();
+  for (const i of installations) {
+    for (let page = 1; page <= 4 && seen.size < MAX_REPOS; page++) {
+      const data = await getJson(`/user/installations/${i.id}/repositories?per_page=100&page=${page}`, token);
+      for (const r of data.repositories || []) if (r.private) seen.set(r.id, shapeRepo(r));
+      if ((data.repositories || []).length < 100) break;
+    }
+  }
+  const repos = [...seen.values()].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0, MAX_REPOS);
+  const contributions = await privateContributions(token);
+  return { needsInstall: false, repos, stats: { totalPrivate: repos.length, contributions } };
+}
+
+/** Code -> token -> read -> revoke. The token never leaves this function. */
+async function collect(code) {
+  const token = await exchangeCode(code);
+  try {
+    return await readPrivateData(token);
+  } finally {
+    await revokeToken(token);
+  }
+}
+
+function setPending(userId, data) {
+  pending.set(String(userId), { ...data, expiresAt: Date.now() + PENDING_TTL_MS });
+}
+function getPending(userId) {
+  const p = pending.get(String(userId));
+  if (!p) return null;
+  if (p.expiresAt < Date.now()) {
+    pending.delete(String(userId));
+    return null;
+  }
+  return p;
+}
+const clearPending = (userId) => pending.delete(String(userId));
+
+module.exports = {
+  isConfigured, installUrl, authorizeUrl, ghFetch, exchangeCode, revokeToken, readPrivateData, collect,
+  setPending, getPending, clearPending, shapeRepo,
+};

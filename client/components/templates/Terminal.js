@@ -21,7 +21,7 @@ export default function Terminal({ data, preview = false }) {
           <p>{prompt} whoami</p>
           <h1 className="t-typed" style={{ '--chars': Math.min(40, (data.name || '').length) }}>{data.name}</h1>
           {data.headline && <p className="t-out t-accent">{`> ${data.headline}`}</p>}
-          <p className="t-out t-dim">{[data.location && `📍 ${data.location}`, `${data.publicRepos} repos`, `${data.followers} followers`].filter(Boolean).join('  ·  ')}</p>
+          <p className="t-out t-dim">{[data.location && `📍 ${data.location}`, `${data.publicRepos} repos${data.privateStats?.totalPrivate ? ` (+${data.privateStats.totalPrivate} private)` : ''}`, `${data.followers} followers`].filter(Boolean).join('  ·  ')}</p>
 
           <p>{prompt} cat about.md</p>
           <p className="t-out">{data.bio || 'Building things.'}</p>
@@ -58,6 +58,25 @@ export default function Terminal({ data, preview = false }) {
             </>
           )}
 
+          {data.privateProjects?.length > 0 && (
+            <>
+              <p>{prompt} ls ./private</p>
+              <div className="t-projects">
+                {data.privateProjects.map((p) => (
+                  <div key={p.id} className="t-project t-private">
+                    <div className="t-project-head">
+                      <span className="t-perm">drwx------</span>
+                      <strong>{p.title}/</strong>
+                      <span className="t-dim">[{p.language || 'misc'}]</span>
+                    </div>
+                    {p.description && <p className="t-desc"># {p.description}</p>}
+                  </div>
+                ))}
+              </div>
+              <p className="t-out t-dim"># private repositories — code available on request</p>
+            </>
+          )}
+
           {data.languages.length > 0 && (
             <>
               <p>{prompt} gh-stats --languages</p>
@@ -71,7 +90,7 @@ export default function Terminal({ data, preview = false }) {
           {data.contributions && (
             <>
               <p>{prompt} git log --since=&quot;1 year&quot; | wc -l</p>
-              <p className="t-out t-accent">{data.contributions.total}</p>
+              <p className="t-out t-accent">{data.contributions.total}{data.privateStats?.contributions ? <span className="t-dim"> (+{data.privateStats.contributions} private)</span> : null}</p>
               <Heatmap contributions={data.contributions} accent={data.theme?.accent} empty="rgba(255,255,255,.07)" />
             </>
           )}
@@ -98,7 +117,7 @@ export default function Terminal({ data, preview = false }) {
           <p>{prompt} <span className="t-cursor" aria-hidden="true">▋</span></p>
         </div>
       </div>
-      <Footer />
+      <Footer data={data} />
     </div>
   );
 }

@@ -24,25 +24,27 @@ const batchSchema = z.object({
   projects: z.array(z.unknown()),
 });
 
-const README_IN_PROMPT = 2500; // per project in the batch prompt (always <= 6000 rule)
+const README_IN_PROMPT = 1500; // per project in the batch prompt (always <= 6000 rule)
 
 // ---------------- Providers ----------------
 async function callGemini(prompt) {
-  // Key goes in the x-goog-api-key header (required for the new "AQ." AI Studio keys, works for "AIza" keys too)
+  // Key in the x-goog-api-key header (required for new "AQ." AI Studio keys, works for "AIza" keys too).
+  // Thinking is switched off: this is short copywriting, and "thinking" models otherwise take 30-60 s.
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL}:generateContent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
-    }),
-    signal: AbortSignal.timeout(env.AI_TIMEOUT_MS),
-  });
+  const send = (generationConfig) =>
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig }),
+      signal: AbortSignal.timeout(env.AI_TIMEOUT_MS),
+    });
+  const base = { responseMimeType: 'application/json', temperature: 0.4 };
+  let res = await send({ ...base, thinkingConfig: { thinkingBudget: 0 } });
+  if (res.status === 400) res = await send(base); // model does not accept a thinking budget -> plain request
   if (!res.ok) throw new Error(`gemini ${res.status}`);
   const j = await res.json();
   return {
-    text: j.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '',
+    text: j.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text).join('') || '',
     tokens: j.usageMetadata?.totalTokenCount || 0,
   };
 }

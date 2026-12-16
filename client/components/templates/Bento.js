@@ -35,7 +35,7 @@ export default function Bento({ data, preview = false }) {
             {data.location && <p className="b-loc">📍 {data.location}</p>}
           </section>
 
-          <section className="b-card b-stat"><span className="b-num">{data.publicRepos}</span><span>public repos</span></section>
+          <section className="b-card b-stat"><span className="b-num">{data.publicRepos}</span><span>public repos{data.privateStats?.totalPrivate ? ` · +${data.privateStats.totalPrivate} private` : ''}</span></section>
           <section className="b-card b-stat b-stat-accent"><span className="b-num">{totalStars}</span><span>stars earned</span></section>
           <section className="b-card b-stat"><span className="b-num">{data.followers}</span><span>followers</span></section>
 
@@ -64,9 +64,25 @@ export default function Bento({ data, preview = false }) {
           ))}
           {data.featured.length === 0 && <section className="b-card b-project-wide"><h3>No projects yet</h3><p>Add projects in the editor.</p></section>}
 
+          {data.privateProjects?.length > 0 && (
+            <section className="b-card b-other b-private">
+              <h2>🔒 Private work</h2>
+              <div className="b-other-grid">
+                {data.privateProjects.map((p) => (
+                  <div key={p.id} className="b-mini b-mini-private">
+                    <strong>{p.title}</strong>
+                    <span>{p.description || 'Private repository'}</span>
+                    {p.language && <em>{p.language}</em>}
+                  </div>
+                ))}
+              </div>
+              <p className="b-private-note">Code available on request.</p>
+            </section>
+          )}
+
           {data.contributions && (
             <section className="b-card b-heat">
-              <h2>{data.contributions.total} contributions in the last year</h2>
+              <h2>{data.contributions.total} contributions in the last year{data.privateStats?.contributions ? ` (+${data.privateStats.contributions} private)` : ''}</h2>
               <Heatmap contributions={data.contributions} accent={data.theme?.accent} />
             </section>
           )}
@@ -105,7 +121,7 @@ export default function Bento({ data, preview = false }) {
             </section>
           )}
         </div>
-        <Footer />
+        <Footer data={data} />
       </div>
     </div>
   );

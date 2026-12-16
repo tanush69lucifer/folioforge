@@ -48,6 +48,10 @@ export function renderFromDraft(d, portfolio) {
     featured: vis.filter((x) => x.featured).map(shape), otherProjects: vis.filter((x) => !x.featured).map(shape),
     languages: Object.entries(portfolio.github?.languages || {}).map(([name, b]) => ({ name, pct: Math.round((b / total) * 1000) / 10 })),
     contributions: portfolio.github?.contributions || null,
+    privateProjects: portfolio.privateStats?.enabled
+      ? (portfolio.privateRepos || []).map((r) => ({ id: `private-${r.repoId}`, title: r.name, description: r.description || '', language: r.language || '', stars: r.stars || 0 }))
+      : [],
+    privateStats: portfolio.privateStats?.enabled ? { totalPrivate: portfolio.privateStats.totalPrivate || 0, contributions: portfolio.privateStats.contributions ?? null } : null,
     sections: d.sections, templateId: d.templateId, theme: d.theme,
   };
 }

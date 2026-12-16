@@ -43,6 +43,13 @@ function toPublic(p) {
     otherProjects: visible.filter((x) => !x.featured).map(shape),
     languages: languagesToList(p.github?.languages),
     contributions: p.github?.contributions || null,
+    // Opt-in private repos: names/metadata only, never a link (visitors could not open them anyway).
+    privateProjects: p.privateStats?.enabled
+      ? (p.privateRepos || []).map((r) => ({ id: `private-${r.repoId}`, title: r.name, description: r.description || '', language: r.language || '', stars: r.stars || 0, updatedAt: r.updatedAt || null }))
+      : [],
+    privateStats: p.privateStats?.enabled
+      ? { totalPrivate: p.privateStats.totalPrivate || 0, contributions: p.privateStats.contributions ?? null }
+      : null,
     sections: (p.sections || []).map((s) => ({ type: s.type, title: s.title, items: s.items })),
     templateId: p.templateId || 'minimal',
     theme: p.theme || { accent: '#4F46E5', mode: 'dark', fontPair: 'modern' },

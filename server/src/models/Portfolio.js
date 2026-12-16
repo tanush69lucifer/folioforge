@@ -37,6 +37,17 @@ const sectionSchema = new mongoose.Schema({
   ],
 });
 
+// Private repos the creator chose to show (opt-in). Metadata only: no code, no token, no link.
+const privateRepoSchema = new mongoose.Schema({
+  repoId: { type: Number, required: true },
+  name: { type: String, required: true, maxlength: 100 },
+  owner: { type: String, default: '' },
+  description: { type: String, default: '', maxlength: 300 },
+  language: { type: String, default: '' },
+  stars: { type: Number, default: 0 },
+  updatedAt: Date,
+}, { _id: false });
+
 const portfolioSchema = new mongoose.Schema(
   {
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
@@ -62,6 +73,13 @@ const portfolioSchema = new mongoose.Schema(
       contributions: { type: Object, default: null },
     },
     projects: [projectSchema],
+    privateRepos: { type: [privateRepoSchema], default: [] },
+    privateStats: {
+      enabled: { type: Boolean, default: false },
+      totalPrivate: { type: Number, default: 0 }, // private repos the user shared with the app
+      contributions: { type: Number, default: null }, // private contributions, last year (null = unknown)
+      connectedAt: Date,
+    },
     sections: [sectionSchema],
     templateId: { type: String, default: 'minimal' },
     theme: {
