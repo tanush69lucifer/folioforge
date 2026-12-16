@@ -221,6 +221,11 @@ async function runSavedJob({ job, gen, portfolio, user, uname }) {
     let t = Date.now();
     step('BUILD_PORTFOLIO', 'running');
     const fields = portfolioFieldsFrom(snapshot, content);
+    if (portfolio.githubUsername && portfolio.githubUsername !== uname) {
+      // Different GitHub account: private repos belonged to the old one, never carry them over.
+      portfolio.privateRepos = [];
+      portfolio.privateStats = { enabled: false, login: '', totalPrivate: 0, contributions: null, connectedAt: null };
+    }
     const isFirst = !portfolio.projects?.length;
     if (isFirst) {
       Object.assign(portfolio, fields);

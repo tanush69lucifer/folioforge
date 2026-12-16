@@ -136,6 +136,14 @@ function PrivateRepos() {
             <h2 className="h3">Pick what appears on your portfolio</h2>
             <span className="hint">{picked.size} of {review.repos.length} selected · expires in {Math.max(1, Math.round((new Date(review.expiresAt) - Date.now()) / 60000))} min</span>
           </div>
+          {review.mismatch && (
+            <div className="alert alert-error" style={{ margin: '10px 0' }} role="alert">
+              <div>
+                <b>Wrong GitHub account.</b> You connected as <b>@{review.login}</b>, but this portfolio is for <b>@{review.portfolioUsername}</b>.
+                Private repos can only be added to your own portfolio. Generate <b>@{review.login}</b>&apos;s portfolio, or connect with the @{review.portfolioUsername} GitHub account.
+              </div>
+            </div>
+          )}
           <p className="hint" style={{ margin: '6px 0 12px' }}>
             Found {review.stats.totalPrivate} private repo{review.stats.totalPrivate === 1 ? '' : 's'}
             {review.stats.contributions !== null ? ` · ${review.stats.contributions} private contributions this year` : ''}.
@@ -169,7 +177,7 @@ function PrivateRepos() {
             Also show my private repo count and private contributions
           </label>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn btn-lime" onClick={save} disabled={busy === 'save'}>{busy === 'save' ? <span className="spinner" /> : `Save ${picked.size} repo${picked.size === 1 ? '' : 's'}`}</button>
+            <button className="btn btn-lime" onClick={save} disabled={busy === 'save' || review.mismatch}>{busy === 'save' ? <span className="spinner" /> : `Save ${picked.size} repo${picked.size === 1 ? '' : 's'}`}</button>
             <button className="btn btn-ghost" onClick={() => { setReview(null); router.replace('/app/private'); }}>Cancel</button>
           </div>
         </div>

@@ -125,9 +125,11 @@ async function privateContributions(token) {
  * @returns {{ needsInstall: boolean, repos: object[], stats: { totalPrivate, contributions } }}
  */
 async function readPrivateData(token) {
+  const me = await getJson('/user', token);
+  const login = String(me.login || '').toLowerCase();
   const inst = await getJson('/user/installations?per_page=100', token);
   const installations = inst.installations || [];
-  if (!installations.length) return { needsInstall: true, repos: [], stats: { totalPrivate: 0, contributions: null } };
+  if (!installations.length) return { needsInstall: true, login, repos: [], stats: { totalPrivate: 0, contributions: null } };
 
   const seen = new Map();
   for (const i of installations) {
@@ -139,7 +141,7 @@ async function readPrivateData(token) {
   }
   const repos = [...seen.values()].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0, MAX_REPOS);
   const contributions = await privateContributions(token);
-  return { needsInstall: false, repos, stats: { totalPrivate: repos.length, contributions } };
+  return { needsInstall: false, login, repos, stats: { totalPrivate: repos.length, contributions } };
 }
 
 /** Code -> token -> read -> revoke. The token never leaves this function. */

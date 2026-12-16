@@ -37,6 +37,8 @@ export function payloadFromDraft(d) {
 
 export function renderFromDraft(d, portfolio) {
   const profile = portfolio.github?.profile || {};
+  const owner = String(portfolio.githubUsername || profile.login || '').toLowerCase();
+  const showPrivate = !!(portfolio.privateStats?.enabled && portfolio.privateStats.login && portfolio.privateStats.login.toLowerCase() === owner);
   const total = Object.values(portfolio.github?.languages || {}).reduce((s, v) => s + v, 0) || 1;
   const vis = d.projects.filter((x) => x.visible && !x.missing);
   const shape = (x, i) => ({ id: x._id || `new-${i}`, title: x.title, description: x.description, tags: x.tags, liveUrl: x.liveUrl, repoUrl: x.repoUrl, language: x.language || '', stars: x.stars || 0, featured: x.featured });
@@ -48,10 +50,10 @@ export function renderFromDraft(d, portfolio) {
     featured: vis.filter((x) => x.featured).map(shape), otherProjects: vis.filter((x) => !x.featured).map(shape),
     languages: Object.entries(portfolio.github?.languages || {}).map(([name, b]) => ({ name, pct: Math.round((b / total) * 1000) / 10 })),
     contributions: portfolio.github?.contributions || null,
-    privateProjects: portfolio.privateStats?.enabled
+    privateProjects: showPrivate
       ? (portfolio.privateRepos || []).map((r) => ({ id: `private-${r.repoId}`, title: r.name, description: r.description || '', language: r.language || '', stars: r.stars || 0 }))
       : [],
-    privateStats: portfolio.privateStats?.enabled ? { totalPrivate: portfolio.privateStats.totalPrivate || 0, contributions: portfolio.privateStats.contributions ?? null } : null,
+    privateStats: showPrivate ? { totalPrivate: portfolio.privateStats.totalPrivate || 0, contributions: portfolio.privateStats.contributions ?? null } : null,
     sections: d.sections, templateId: d.templateId, theme: d.theme,
   };
 }
