@@ -19,10 +19,10 @@ const pending = new Map(); // userId -> { repos, stats, expiresAt }   (selection
 const isConfigured = () => !!(env.GHAPP_SLUG && env.GHAPP_CLIENT_ID && env.GHAPP_CLIENT_SECRET);
 const installUrl = () => (env.GHAPP_SLUG ? `${env.GITHUB_WEB_BASE}/apps/${env.GHAPP_SLUG}/installations/new` : null);
 
-function authorizeUrl(state) {
+function authorizeUrl(state, base = env.SERVER_URL) {
   const params = new URLSearchParams({
     client_id: env.GHAPP_CLIENT_ID,
-    redirect_uri: `${env.SERVER_URL}/api/v1/private/callback`,
+    redirect_uri: `${base}/api/v1/private/callback`,
     state,
   });
   return `${env.GITHUB_WEB_BASE}/login/oauth/authorize?${params}`;

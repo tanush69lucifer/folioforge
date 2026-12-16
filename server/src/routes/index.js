@@ -54,6 +54,8 @@ r.post('/private/device', creator, authLimiter, validate(v.usernameBody), h(devi
 r.get('/private/device/:id', creator, h(device.poll));
 r.delete('/private/device/:id', creator, h(device.cancel));
 r.delete('/private/repos/:repoId', creator, h(device.removeOne));
+r.get('/private/scan/:token', h(device.scanStart));
+r.get('/private/phone/installed', h(device.installedPage));
 
 // ---- Public ----
 r.get('/public/portfolios', h(pub.showcase));

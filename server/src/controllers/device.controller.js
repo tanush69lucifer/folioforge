@@ -11,6 +11,7 @@
  * revoked as soon as the repos are read (or the session ends in any other way).
  */
 const crypto = require('crypto');
+const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const { ok } = require('../utils/respond');
 const { Portfolio } = require('../models');
@@ -50,6 +51,8 @@ function view(s) {
     verificationUri: s.verificationUri,
     expiresAt: new Date(s.expiresAt).toISOString(),
     installUrl: s.status === 'needs_install' ? priv.installUrl() : undefined,
+    scanUrl: s.scanUrl || undefined, // scan-only QR (phone can reach this server)
+    phoneOpened: !!s.phoneOpened,
     login: s.login || undefined,
     count: s.count,
     message: s.message,
@@ -96,6 +99,7 @@ async function advance(s) {
 
   try {
     if (!s.token) {
+      if (!s.deviceCode) return; // scan-only session: the token arrives through the phone's redirect
       const r = await priv.pollDeviceToken(s.deviceCode);
       if (r.denied) return endSession(s, 'denied');
       if (r.expired) return endSession(s, 'expired');
@@ -126,9 +130,18 @@ async function start(req, res) {
   // One live session per creator: starting again cancels the old one.
   for (const s of sessions.values()) if (s.userId === String(req.user._id) && !FINAL.has(s.status)) await endSession(s, 'cancelled');
 
-  const code = await priv.requestDeviceCode();
+  const scan = !!env.PRIVATE_PUBLIC_URL;
+  let code = { deviceCode: null, userCode: null, verificationUri: null, expiresIn: 900, interval: 5 };
+  try {
+    code = await priv.requestDeviceCode();
+  } catch (e) {
+    if (!scan) throw e; // with scan mode the typed code is only a fallback
+  }
+  const scanToken = scan ? crypto.randomBytes(16).toString('hex') : null;
   const s = {
     id: crypto.randomBytes(12).toString('hex'),
+    scanToken,
+    scanUrl: scan ? `${env.PRIVATE_PUBLIC_URL}/api/v1/private/scan/${scanToken}` : null,
     userId: String(req.user._id),
     username,
     deviceCode: code.deviceCode,
@@ -172,4 +185,53 @@ async function removeOne(req, res) {
   ok(res, { repos: portfolio.privateRepos, render: toPublic(portfolio) }, 200, 'Removed');
 }
 
-module.exports = { start, poll, cancel, removeOne, _sessions: sessions, _advance: advance };
+// ---------------- Scan-only (phone opens a link, taps Authorize, done) ----------------
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function phonePage(res, { icon, title, text, link }) {
+  res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>FolioForge</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#e5e7eb;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
+.c{max-width:360px}.i{font-size:56px}h1{font-size:22px;margin:8px 0}p{color:#9ca3af}a{color:#a3e635}</style></head>
+<body><div class="c"><div class="i">${icon}</div><h1>${esc(title)}</h1><p>${esc(text)}</p>${link ? `<p><a href="${esc(link)}">Continue</a></p>` : ''}</div></body></html>`);
+}
+const byScanToken = (t) => [...sessions.values()].find((x) => x.scanToken && x.scanToken === t);
+
+/** GET /private/scan/:token — the QR target. Sends the phone to GitHub's Authorize screen. */
+async function scanStart(req, res) {
+  const s = byScanToken(req.params.token);
+  if (!s || FINAL.has(s.status) || s.expiresAt < Date.now()) {
+    return phonePage(res, { icon: '⌛', title: 'This QR has expired', text: 'Ask for a new QR on the laptop and scan again.' });
+  }
+  s.phoneOpened = true;
+  if (s.status === 'needs_install') return res.redirect(priv.installUrl());
+  res.redirect(priv.authorizeUrl(`scan_${s.scanToken}`, env.PRIVATE_PUBLIC_URL));
+}
+
+/** Called from /private/callback when state = scan_<token>. Runs on the phone's request. */
+async function scanCallback(req, res, token) {
+  const s = byScanToken(token);
+  if (!s || FINAL.has(s.status)) return phonePage(res, { icon: '⌛', title: 'This QR has expired', text: 'Ask for a new QR on the laptop.' });
+  if (req.query.error || !req.query.code) {
+    await endSession(s, 'denied');
+    return phonePage(res, { icon: '✋', title: 'Cancelled', text: 'Nothing was read or saved.' });
+  }
+  try {
+    const t = await priv.exchangeCode(String(req.query.code));
+    if (s.token) await priv.revokeToken(s.token);
+    s.token = t;
+    await readWithToken(s);
+  } catch (e) {
+    await endSession(s, 'error', { message: e.message || 'GitHub did not respond.' });
+  }
+  if (s.status === 'needs_install') return res.redirect(priv.installUrl());
+  if (s.status === 'done') return phonePage(res, { icon: '✅', title: `${s.count} private repo${s.count === 1 ? '' : 's'} added`, text: 'All set. Look at the laptop. You can close this tab.' });
+  if (s.status === 'wrong_account') return phonePage(res, { icon: '⚠️', title: 'Wrong GitHub account', text: s.message });
+  return phonePage(res, { icon: '⚠️', title: 'Something went wrong', text: s.message || 'Try a new QR.' });
+}
+
+/** GET /private/phone/installed — GitHub's Setup URL after "Install". */
+async function installedPage(req, res) {
+  phonePage(res, { icon: '✅', title: 'Installed', text: 'Your laptop will show your private repos in a few seconds. You can close this tab.', link: `${env.CLIENT_URL}/app/private?status=installed` });
+}
+
+module.exports = { start, poll, cancel, removeOne, scanStart, scanCallback, installedPage, _sessions: sessions, _advance: advance };

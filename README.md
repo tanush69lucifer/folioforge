@@ -142,6 +142,7 @@ Swagger UI is at **`/api/docs`** and the raw spec at `/api/openapi.json`. All re
 | DELETE | /private (remove all private data) | Creator |
 | POST · GET · DELETE | /private/device · /private/device/:id (scan-to-connect) | Creator |
 | DELETE | /private/repos/:repoId (hide one) | Creator |
+| GET | /private/scan/:token · /private/phone/installed (phone pages) | Public (token-checked) |
 
 ## Private repos mode (optional)
 Public mode works exactly as before and needs nothing extra. Private mode is an opt-in button on **Generate → Include private repos**.
@@ -154,6 +155,14 @@ Public mode works exactly as before and needs nothing extra. Private mode is an 
 5. Hide single repos or remove everything on **Private repos**.
 
 Requires **Enable Device Flow** ticked in the GitHub App settings.
+
+**Scan-only (no code to type)** — when the phone can reach this API over the internet:
+- The QR opens `PRIVATE_PUBLIC_URL/api/v1/private/scan/<token>` → GitHub **Authorize** → back to our callback → done. First time also **Install**; after that it's scan → done. The typed code stays as a fallback under *"Can't scan?"*.
+- Set it up with a tunnel (testing) or a deployed API (real use):
+  1. Tunnel: `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000` → copy the `https://….trycloudflare.com` URL (it changes every run). Deployed: use your API's https URL.
+  2. `server/.env`: `PRIVATE_PUBLIC_URL=https://….trycloudflare.com` and restart.
+  3. GitHub App → **Add Callback URL** `https://…/api/v1/private/callback` (keep the localhost one) and set **Setup URL** to `https://…/api/v1/private/phone/installed`. Save.
+- Without `PRIVATE_PUBLIC_URL` the QR + code (device flow) is used, which works on plain localhost.
 
 **Approve in this browser (alternative)**
 1. The creator clicks **Connect GitHub (read-only)** and approves on github.com (we never see a password).

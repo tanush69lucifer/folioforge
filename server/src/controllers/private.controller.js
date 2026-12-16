@@ -43,6 +43,7 @@ async function start(req, res) {
 /** GET /private/callback — GitHub redirects here. Reads the data, revokes the token, sends the user back. */
 async function callback(req, res) {
   const { code, state, error, setup_action: setupAction } = req.query;
+  if (typeof state === 'string' && state.startsWith('scan_')) return require('./device.controller').scanCallback(req, res, state.slice(5));
   if (error) return back(res, 'denied');
 
   const s = states.get(state);

@@ -79,7 +79,29 @@ export default function PrivateQR({ username, onDone, onClose }) {
 
       {!s && !error && <div className="row" style={{ marginTop: 16 }}><span className="spinner" /> Getting a code from GitHub…</div>}
 
-      {s?.status === 'waiting' && (
+      {s?.status === 'waiting' && s.scanUrl && (
+        <div className="pqr-body">
+          <QR text={s.scanUrl} size={200} />
+          <div className="pqr-steps">
+            <p style={{ fontSize: 18, margin: '4px 0 10px' }}><b>@{username}</b>: scan with your phone camera, then tap <b>Authorize</b>.</p>
+            <p className="muted" style={{ margin: 0 }}>That&apos;s it. Repos appear here by themselves.</p>
+            <div className="row hint" style={{ marginTop: 12 }}>
+              <span className="spinner" style={{ width: 16, height: 16 }} />
+              {s.phoneOpened ? 'Opened on the phone · waiting for Authorize…' : `Waiting for scan · expires in ${mins} min`}
+            </div>
+            {s.userCode && (
+              <details style={{ marginTop: 12 }}>
+                <summary className="hint" style={{ cursor: 'pointer' }}>Can&apos;t scan? Use a code instead</summary>
+                <p className="hint" style={{ margin: '8px 0 4px' }}>Open <a href={s.verificationUri} target="_blank" rel="noopener noreferrer">{s.verificationUri.replace('https://', '')}</a> and enter:</p>
+                <button type="button" className="pqr-code" onClick={copy} title="Copy code">{s.userCode}</button>
+                {copied && <span className="hint"> Copied ✓</span>}
+              </details>
+            )}
+          </div>
+        </div>
+      )}
+
+      {s?.status === 'waiting' && !s.scanUrl && (
         <div className="pqr-body">
           <QR text={s.verificationUri} />
           <div className="pqr-steps">
@@ -95,7 +117,16 @@ export default function PrivateQR({ username, onDone, onClose }) {
         </div>
       )}
 
-      {s?.status === 'needs_install' && (
+      {s?.status === 'needs_install' && s.scanUrl && s.phoneOpened && (
+        <div className="alert alert-info" style={{ marginTop: 12 }}>
+          <div>
+            <b>Approved ✓</b> First time only: on the phone, choose <b>Only select repositories</b>, pick the ones to show and tap <b>Install</b>.
+            <div className="row hint" style={{ marginTop: 8 }}><span className="spinner" style={{ width: 16, height: 16 }} /> Waiting for install…</div>
+          </div>
+        </div>
+      )}
+
+      {s?.status === 'needs_install' && !(s.scanUrl && s.phoneOpened) && (
         <div className="pqr-body">
           <QR text={s.installUrl} />
           <div className="pqr-steps">

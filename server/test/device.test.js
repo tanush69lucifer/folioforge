@@ -159,3 +159,85 @@ test('device flow disabled in app settings -> clear message', async () => {
   global.fetch = async () => json(200, { error: 'device_flow_disabled' });
   await assert.rejects(startSession(), (e) => e.code === 'DEVICE_FLOW_DISABLED');
 });
+
+// ---- scan-only mode (PRIVATE_PUBLIC_URL set) ----
+const env = require('../src/config/env');
+const pctrl = require('../src/controllers/private.controller');
+const pageRes = () => { const r = { html: '', url: null }; r.set = () => r; r.type = () => r; r.send = (h) => { r.html = h; }; r.redirect = (u) => { r.url = u; }; return r; };
+
+async function scanSession(opts) {
+  env.PRIVATE_PUBLIC_URL = 'https://ff.example.dev';
+  github(opts);
+  const out = await startSession();
+  return out;
+}
+test.afterEach(() => { env.PRIVATE_PUBLIC_URL = ''; });
+
+test('scan: start returns a scan URL on the public host', async () => {
+  const { view } = await scanSession({ tokenReplies: [{ error: 'authorization_pending' }] });
+  assert.match(view.scanUrl, /^https:\/\/ff\.example\.dev\/api\/v1\/private\/scan\/[a-f0-9]{32}$/);
+});
+
+test('scan: QR link sends the phone to GitHub Authorize with a scan_ state on the public callback', async () => {
+  const { view, s } = await scanSession({ tokenReplies: [{ error: 'authorization_pending' }] });
+  const r = pageRes();
+  await device.scanStart({ params: { token: view.scanUrl.split('/').pop() } }, r);
+  const u = new URL(r.url);
+  assert.equal(u.searchParams.get('state'), `scan_${s.scanToken}`);
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://ff.example.dev/api/v1/private/callback');
+  assert.equal(s.phoneOpened, true);
+});
+
+test('scan: phone approves -> repos saved, token revoked, phone sees success page', async () => {
+  const { s } = await scanSession({ tokenReplies: [{ access_token: 'ghu_scan' }] });
+  const calls = [];
+  const prev = global.fetch;
+  global.fetch = async (u, o) => { calls.push({ u: String(u), method: o?.method || 'GET' }); return prev(u, o); };
+  const r = pageRes();
+  await pctrl.callback({ query: { code: 'C', state: `scan_${s.scanToken}` } }, r);
+  assert.equal(s.status, 'done');
+  assert.match(r.html, /2 private repos added/);
+  assert.equal(portfolioDoc.privateRepos.length, 2);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.u.includes('/applications/')));
+});
+
+test('scan: not installed yet -> phone is sent to the install page, laptop waits', async () => {
+  let installed = false;
+  const { s } = await scanSession({ tokenReplies: [{ access_token: 'ghu_i' }], installs: () => (installed ? [{ id: 1 }] : []) });
+  const r = pageRes();
+  await pctrl.callback({ query: { code: 'C', state: `scan_${s.scanToken}` } }, r);
+  assert.equal(s.status, 'needs_install');
+  assert.equal(r.url, 'https://github.com/apps/folioforge-test/installations/new');
+  installed = true;
+  await tick(s);
+  assert.equal(s.status, 'done');
+});
+
+test('scan: someone else scans -> wrong account page, nothing saved', async () => {
+  const { s } = await scanSession({ tokenReplies: [{ access_token: 't' }], login: 'stranger' });
+  const r = pageRes();
+  await pctrl.callback({ query: { code: 'C', state: `scan_${s.scanToken}` } }, r);
+  assert.equal(s.status, 'wrong_account');
+  assert.match(r.html, /Wrong GitHub account/);
+  assert.equal(portfolioDoc.saved, 0);
+});
+
+test('scan: cancelled on GitHub / old QR -> friendly phone pages', async () => {
+  const { s } = await scanSession({ tokenReplies: [{ error: 'authorization_pending' }] });
+  const r = pageRes();
+  await pctrl.callback({ query: { error: 'access_denied', state: `scan_${s.scanToken}` } }, r);
+  assert.equal(s.status, 'denied');
+  const r2 = pageRes();
+  await device.scanStart({ params: { token: s.scanToken } }, r2);
+  assert.match(r2.html, /expired/);
+});
+
+test('scan: works even if Device Flow is off (code is only a fallback)', async () => {
+  env.PRIVATE_PUBLIC_URL = 'https://ff.example.dev';
+  global.fetch = async (u) => (String(u).endsWith('/login/device/code') ? json(200, { error: 'device_flow_disabled' }) : json(404, {}));
+  const { view, s } = await startSession();
+  assert.ok(view.scanUrl);
+  assert.equal(view.userCode, null);
+  await tick(s); // no device code -> no GitHub call, keeps waiting
+  assert.equal(s.status, 'waiting');
+});

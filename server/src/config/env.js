@@ -27,6 +27,8 @@ const env = {
   GHAPP_SLUG: process.env.GHAPP_SLUG || '',
   GHAPP_CLIENT_ID: process.env.GHAPP_CLIENT_ID || '',
   GHAPP_CLIENT_SECRET: process.env.GHAPP_CLIENT_SECRET || '',
+  // Public URL of THIS API that a phone can reach (tunnel or deployed). Enables scan-only QR (no code to type).
+  PRIVATE_PUBLIC_URL: (process.env.PRIVATE_PUBLIC_URL || '').replace(/\/+$/, ''),
   PRIVATE_TIMEOUT_MS: num(process.env.PRIVATE_TIMEOUT_MS, 10000),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
