@@ -15,10 +15,11 @@ const json = (status, body) => new Response(body === undefined ? null : JSON.str
 const repo = (id, o = {}) => ({ id, name: `repo${id}`, private: true, owner: { login: 'me' }, description: `desc ${id}`, language: 'Java', stargazers_count: id, pushed_at: `2026-12-${String(10 + id).padStart(2, '0')}T00:00:00Z`, ...o });
 
 /** Fake GitHub: records calls, answers by URL. */
-function fakeGitHub(routes) {
+function fakeGitHub(routes, login = 'me') {
   const calls = [];
   global.fetch = async (url, opts = {}) => {
     calls.push({ url: String(url), method: opts.method || 'GET', body: opts.body });
+    if (String(url).endsWith('/user')) return json(200, { login });
     for (const [match, fn] of routes) if (String(url).includes(match)) return fn(opts);
     return json(404, {});
   };
@@ -124,10 +125,10 @@ test('authorize URL points at github.com with our callback + state', () => {
 const basePortfolio = (o = {}) => ({ _id: 'p1', slug: 'me', status: 'PUBLISHED', name: { value: 'Me' }, github: { profile: { login: 'me' }, languages: {} }, projects: [], sections: [], ...o });
 
 test('presenter: private repos hidden unless enabled; never expose a link', () => {
-  const off = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret' }], privateStats: { enabled: false } }));
+  const off = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret' }], privateStats: { enabled: false, login: 'me' } }));
   assert.deepEqual(off.privateProjects, []);
   assert.equal(off.privateStats, null);
-  const on = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret', language: 'Go' }], privateStats: { enabled: true, totalPrivate: 4, contributions: 10 } }));
+  const on = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret', language: 'Go' }], privateStats: { enabled: true, login: 'me', totalPrivate: 4, contributions: 10 } }));
   assert.equal(on.privateProjects[0].title, 'secret');
   assert.equal(on.privateProjects[0].repoUrl, undefined);
   assert.deepEqual(on.privateStats, { totalPrivate: 4, contributions: 10 });
@@ -135,7 +136,7 @@ test('presenter: private repos hidden unless enabled; never expose a link', () =
 
 test('pdf: resume lists private projects and stays one page', async () => {
   const { PassThrough } = require('stream');
-  const data = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret-api', language: 'Java' }], privateStats: { enabled: true, totalPrivate: 1 } }));
+  const data = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret-api', language: 'Java' }], privateStats: { enabled: true, login: 'me', totalPrivate: 1 } }));
   const out = new PassThrough();
   const chunks = [];
   out.on('data', (c) => chunks.push(c));
@@ -201,5 +202,59 @@ test('callback: GitHub failure -> status=error with code, server does not crash'
     assert.match(res.url, /status=error&code=GITHUB_UNAVAILABLE/);
   } finally {
     priv.collect = orig;
+  }
+});
+
+// ---- account binding: private repos never show on someone else's portfolio ----
+test('collect returns the approving GitHub login', async () => {
+  fakeGitHub([
+    ['/login/oauth/access_token', () => json(200, { access_token: 't' })],
+    ['/user/installations?', () => json(200, { installations: [{ id: 1 }] })],
+    ['/user/installations/1/repositories', () => json(200, { repositories: [repo(1)] })],
+    ['/graphql', () => json(200, {})],
+    ['/applications/', () => new Response(null, { status: 204 })],
+  ], 'Tanush69Lucifer');
+  const out = await priv.collect('C');
+  assert.equal(out.login, 'tanush69lucifer');
+});
+
+test('presenter hides private repos when they belong to a different GitHub account', () => {
+  const other = toPublic(basePortfolio({ githubUsername: 'someone-else', github: { profile: { login: 'someone-else' }, languages: {} },
+    privateRepos: [{ repoId: 1, name: 'secret' }], privateStats: { enabled: true, login: 'me', totalPrivate: 1 } }));
+  assert.deepEqual(other.privateProjects, []);
+  assert.equal(other.privateStats, null);
+  const legacy = toPublic(basePortfolio({ privateRepos: [{ repoId: 1, name: 'secret' }], privateStats: { enabled: true, totalPrivate: 1 } }));
+  assert.deepEqual(legacy.privateProjects, [], 'no approving login recorded -> never shown');
+});
+
+test('select: refuses to save when the approving account differs from the portfolio account', async () => {
+  const { Portfolio } = require('../src/models');
+  const orig = Portfolio.findOne;
+  let saved = false;
+  Portfolio.findOne = async () => ({ githubUsername: 'someone-else', save: async () => { saved = true; } });
+  priv.setPending('u-x', { login: 'me', repos: [{ repoId: 1, name: 'a' }], stats: { totalPrivate: 1, contributions: null } });
+  try {
+    await assert.rejects(ctrl.select({ user: { _id: 'u-x' }, body: { repoIds: [1], showStats: true } }, fakeRes()), (e) => e.status === 403 && /@me/.test(e.message));
+    assert.equal(saved, false);
+    assert.equal(priv.getPending('u-x'), null, 'pending list is dropped');
+  } finally {
+    Portfolio.findOne = orig;
+  }
+});
+
+test('select: saves for the matching account and records the login', async () => {
+  const { Portfolio } = require('../src/models');
+  const orig = Portfolio.findOne;
+  const doc = { githubUsername: 'me', github: { profile: { login: 'me' }, languages: {} }, projects: [], sections: [], name: { value: 'Me' }, save: async () => {} };
+  Portfolio.findOne = async () => doc;
+  priv.setPending('u-y', { login: 'me', repos: [{ repoId: 1, name: 'a' }, { repoId: 2, name: 'b' }], stats: { totalPrivate: 2, contributions: 5 } });
+  try {
+    const res = fakeRes();
+    await ctrl.select({ user: { _id: 'u-y' }, body: { repoIds: [2], showStats: true } }, res);
+    assert.deepEqual(doc.privateRepos.map((r) => r.name), ['b']);
+    assert.equal(doc.privateStats.login, 'me');
+    assert.deepEqual(res.body.data.render.privateProjects.map((r) => r.title), ['b']);
+  } finally {
+    Portfolio.findOne = orig;
   }
 });

@@ -26,6 +26,7 @@ async function status(req, res) {
     configured: priv.isConfigured(),
     installUrl: priv.installUrl(),
     hasPortfolio: !!p?.githubUsername,
+    username: p?.githubUsername || '',
     pending: !!priv.getPending(req.user._id),
     saved: savedView(p),
   });
@@ -42,6 +43,8 @@ async function start(req, res) {
 /** GET /private/callback — GitHub redirects here. Reads the data, revokes the token, sends the user back. */
 async function callback(req, res) {
   const { code, state, error, setup_action: setupAction } = req.query;
+  if (typeof state === 'string' && state.startsWith('scan_')) return require('./device.controller').scanCallback(req, res, state.slice(5));
+  if (priv.hasAppKey() && req.query.installation_id && setupAction && !states.has(state)) return require('./device.controller').installCallback(req, res);
   if (error) return back(res, 'denied');
 
   const s = states.get(state);
@@ -67,11 +70,14 @@ async function callback(req, res) {
 async function getPending(req, res) {
   const p = priv.getPending(req.user._id);
   if (!p) throw ApiError.notFound('Nothing to review. Connect GitHub again to load your private repos.', 'PRIVATE_NOTHING_PENDING');
-  const saved = await Portfolio.findOne({ ownerId: req.user._id }).select('privateRepos');
+  const mine = await Portfolio.findOne({ ownerId: req.user._id }).select('privateRepos githubUsername');
   ok(res, {
+    login: p.login,
+    portfolioUsername: mine?.githubUsername || '',
+    mismatch: !!mine?.githubUsername && p.login !== mine.githubUsername.toLowerCase(),
     repos: p.repos,
     stats: p.stats,
-    selected: (saved?.privateRepos || []).map((r) => r.repoId),
+    selected: (mine?.privateRepos || []).map((r) => r.repoId),
     expiresAt: new Date(p.expiresAt).toISOString(),
   });
 }
@@ -82,12 +88,18 @@ async function select(req, res) {
   if (!p) throw ApiError.conflict('PRIVATE_EXPIRED', 'This review expired (15 min). Connect GitHub again.');
   const portfolio = await Portfolio.findOne({ ownerId: req.user._id });
   if (!portfolio?.githubUsername) throw ApiError.badRequest('Generate your portfolio first, then add private repos.');
+  // Private repos can only be added to the portfolio of the SAME GitHub account that approved access.
+  if (!p.login || p.login !== portfolio.githubUsername.toLowerCase()) {
+    priv.clearPending(req.user._id);
+    throw ApiError.forbidden(`You connected GitHub as @${p.login || 'unknown'}, but this portfolio is for @${portfolio.githubUsername}. Private repos can only be added to your own portfolio.`);
+  }
 
   const wanted = new Set(req.body.repoIds);
   const chosen = p.repos.filter((r) => wanted.has(r.repoId));
   portfolio.privateRepos = chosen;
   portfolio.privateStats = {
     enabled: true,
+    login: p.login,
     totalPrivate: req.body.showStats ? p.stats.totalPrivate : chosen.length,
     contributions: req.body.showStats ? p.stats.contributions : null,
     connectedAt: new Date(),
@@ -103,7 +115,7 @@ async function remove(req, res) {
   const portfolio = await Portfolio.findOne({ ownerId: req.user._id });
   if (portfolio) {
     portfolio.privateRepos = [];
-    portfolio.privateStats = { enabled: false, totalPrivate: 0, contributions: null, connectedAt: null };
+    portfolio.privateStats = { enabled: false, login: '', totalPrivate: 0, contributions: null, connectedAt: null };
     await portfolio.save();
   }
   ok(res, { saved: savedView(portfolio), render: portfolio ? toPublic(portfolio) : null }, 200, 'Private data removed');

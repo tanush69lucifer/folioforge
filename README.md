@@ -140,11 +140,42 @@ Swagger UI is at **`/api/docs`** and the raw spec at `/api/openapi.json`. All re
 | POST | /private/start → `{ url }` · /private/select | Creator |
 | GET | /private/callback (GitHub redirect) | Public (state-checked) |
 | DELETE | /private (remove all private data) | Creator |
+| POST · GET · DELETE | /private/device · /private/device/:id (scan-to-connect) | Creator |
+| DELETE | /private/repos/:repoId (hide one) | Creator |
+| GET | /private/scan/:token · /private/phone/installed (phone pages) | Public (token-checked) |
 
 ## Private repos mode (optional)
 Public mode works exactly as before and needs nothing extra. Private mode is an opt-in button on **Generate → Include private repos**.
 
-**How it works**
+**Scan with phone (default)**
+1. Type the username, tick **🔒 Also include private repos**, click Generate. The public portfolio is generated exactly as before.
+2. A **QR code + 8-character code** appears. The owner scans it, enters the code on GitHub and taps **Authorize** (GitHub Device Flow).
+3. First time only: a second QR opens the app's install page, where they pick which repos to share and tap **Install**.
+4. The laptop polls in the background (respecting GitHub's interval), checks the approving account **is** that username, saves every shared repo automatically and revokes the token. A different account → nothing is saved.
+5. Hide single repos or remove everything on **Private repos**.
+
+Requires **Enable Device Flow** ticked in the GitHub App settings.
+
+**Scan-only (no code to type)** — when the phone can reach this API over the internet:
+- The QR opens `PRIVATE_PUBLIC_URL/api/v1/private/scan/<token>` → GitHub **Authorize** → back to our callback → done. First time also **Install**; after that it's scan → done. The typed code stays as a fallback under *"Can't scan?"*.
+- Set it up with a tunnel (testing) or a deployed API (real use):
+  1. Tunnel: `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000` → copy the `https://….trycloudflare.com` URL (it changes every run). Deployed: use your API's https URL.
+  2. `server/.env`: `PRIVATE_PUBLIC_URL=https://….trycloudflare.com` and restart.
+  3. GitHub App → **Add Callback URL** `https://…/api/v1/private/callback` (keep the localhost one) and set **Setup URL** to `https://…/api/v1/private/phone/installed`. Save.
+- Without `PRIVATE_PUBLIC_URL` the QR + code (device flow) is used, which works on plain localhost.
+
+**One tap, then zero (recommended)** — add the app's identity so the server reads repos through the user's installation:
+1. GitHub App → copy the **App ID**; you already generated a **private key** (`.pem`). Keep the `.pem` **outside** the repo.
+2. Tick **Request user authorization (OAuth) during installation** and save (GitHub hides the Setup URL then; that's fine).
+3. `server/.env`:
+   ```
+   GHAPP_ID=6253861
+   GHAPP_PRIVATE_KEY_PATH=C:\Users\you\keys\folioforge-private.pem
+   ```
+4. Result: **first time** scan → tap **Install** → done. **Every time after** scan → done (GitHub re-checks identity silently). If you signed in to FolioForge with that same GitHub account, there's **no scan at all**.
+- Identity is still proven on every scan (the phone's GitHub login must equal the username) and installation tokens are 1-hour, read-only (metadata) and revoked after each read. Access lasts until the user uninstalls the app on GitHub.
+
+**Approve in this browser (alternative)**
 1. The creator clicks **Connect GitHub (read-only)** and approves on github.com (we never see a password).
 2. On GitHub they install our app on **only the repos they choose**.
 3. The server exchanges the code for a short-lived token, reads repo **names, language, stars, dates** and the private contribution count, then **revokes the token immediately** (`DELETE /applications/{client_id}/token`). The token is never stored or logged.
@@ -158,7 +189,7 @@ Public mode works exactly as before and needs nothing extra. Private mode is an 
 2. Name it (e.g. `FolioForge Private`), Homepage URL `http://localhost:3000`.
 3. **Callback URL:** `http://localhost:5000/api/v1/private/callback`.
 4. **Setup URL:** `http://localhost:3000/app/private?status=installed`, and tick **Redirect on update**.
-5. **Webhook:** untick *Active*.
+5. Tick **Enable Device Flow**. **Webhook:** untick *Active*.
 6. **Permissions:** Repository → **Metadata: Read-only** only. Nothing else.
 7. **Where can this app be installed:** Any account. Click **Create GitHub App**.
 8. Copy the **Client ID**, click **Generate a new client secret**, and note the app's URL name (`github.com/apps/<slug>`).

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api, streamSSE } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { STEP_LABELS } from '@/lib/format';
+import PrivateQR from '@/components/PrivateQR';
 
 const ORDER = ['FETCH_PROFILE', 'FETCH_REPOS', 'FETCH_READMES', 'CONTRIBUTIONS', 'SCORE', 'AI_DESCRIBE', 'BUILD_PORTFOLIO'];
 
@@ -33,6 +34,13 @@ function Generate() {
   const [elapsed, setElapsed] = useState(0);
   const abort = useRef(null);
   const started = useRef(0);
+  const [withPrivate, setWithPrivate] = useState(false);
+  const [privateReady, setPrivateReady] = useState(null); // null = unknown, true/false = configured on server
+  const [qrFor, setQrFor] = useState('');
+
+  useEffect(() => {
+    api('/private/status').then(({ data }) => setPrivateReady(!!data.configured)).catch(() => setPrivateReady(false));
+  }, []);
 
   useEffect(() => {
     if (phase !== 'running') return;
@@ -45,13 +53,13 @@ function Generate() {
     e?.preventDefault();
     const u = username.trim().replace(/^@/, '');
     if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/.test(u)) return setError({ message: 'Enter a valid GitHub username' });
-    setSteps({}); setError(null); setResult(null); setPhase('running'); started.current = Date.now();
+    setSteps({}); setError(null); setResult(null); setQrFor(''); setPhase('running'); started.current = Date.now();
     try {
       const { data } = await api('/generations', { method: 'POST', body: { username: u } });
       abort.current = new AbortController();
       await streamSSE(`/generations/${data.jobId}/stream`, (event, payload) => {
         if (event === 'step') setSteps((s) => ({ ...s, [payload.step]: { ...s[payload.step], ...payload } }));
-        if (event === 'complete') { setResult(payload); setPhase('done'); refresh(); }
+        if (event === 'complete') { setResult(payload); setPhase('done'); refresh(); if (withPrivate) setQrFor(u.toLowerCase()); }
         if (event === 'error') { setError(payload); setPhase('error'); }
       }, abort.current.signal);
     } catch (err) {
@@ -70,12 +78,11 @@ function Generate() {
             <button className="btn btn-lime" disabled={phase === 'running'}>{phase === 'running' ? <span className="spinner" /> : phase === 'idle' ? 'Generate' : 'Run again'}</button>
           </div>
           <p className="hint" style={{ marginTop: 10 }}>Re-generating keeps every edit you made. Repeating within 24h uses the cache — <b>0 GitHub calls</b>.</p>
-          <div className="alert alert-info" style={{ marginTop: 12 }}>
-            <div>
-              <b>🔒 Got private repos?</b> Optional: show the ones you pick (names only, never code).{' '}
-              <Link href="/app/private" style={{ textDecoration: 'underline' }}>Include private repos →</Link>
-            </div>
-          </div>
+          <label className="row" style={{ marginTop: 12, fontSize: 14, opacity: privateReady === false ? 0.6 : 1 }}>
+            <input type="checkbox" checked={withPrivate} disabled={!privateReady || phase === 'running'} onChange={(e) => setWithPrivate(e.target.checked)} />
+            <span>🔒 Also include private repos <span className="hint">(the owner scans a QR with their phone)</span></span>
+          </label>
+          {privateReady === false && <p className="hint" style={{ marginTop: 4 }}>Private mode isn&apos;t set up on this server. Public generation works as normal.</p>}
           {error && (
             <div className="alert alert-error" style={{ marginTop: 12 }} role="alert">
               <div>
@@ -116,12 +123,18 @@ function Generate() {
                 <div className="row" style={{ marginTop: 10 }}>
                   <button className="btn btn-lime btn-sm" onClick={() => router.push('/app/editor')}>Open editor →</button>
                   <Link className="btn btn-ghost btn-sm" href="/app">Dashboard</Link>
+                  {privateReady && !qrFor && <button className="btn btn-ghost btn-sm" onClick={() => setQrFor(username.trim().replace(/^@/, '').toLowerCase())}>🔒 Add private repos</button>}
                 </div>
               </div>
             </div>
           )}
         </div>
       </div>
+      {qrFor && (
+        <div style={{ marginTop: 16 }}>
+          <PrivateQR username={qrFor} onClose={() => setQrFor('')} />
+        </div>
+      )}
     </>
   );
 }

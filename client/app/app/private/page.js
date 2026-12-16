@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
+import PrivateQR from '@/components/PrivateQR';
 
 const MESSAGES = {
   denied: ['alert-warn', 'You cancelled on GitHub. Nothing was read or saved.'],
@@ -24,6 +25,7 @@ function PrivateRepos() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
+  const [showQR, setShowQR] = useState(false);
 
   const loadStatus = useCallback(async () => {
     const { data } = await api('/private/status');
@@ -90,6 +92,14 @@ function PrivateRepos() {
     } catch (e) { setError(e.message); } finally { setBusy(''); }
   };
 
+  const hideOne = async (repoId) => {
+    try {
+      await api(`/private/repos/${repoId}`, { method: 'DELETE' });
+      toast('Hidden from your portfolio');
+      await loadStatus();
+    } catch (e) { setError(e.message); }
+  };
+
   if (!status) return <div className="grid"><div className="skeleton" style={{ height: 40, width: 280 }} /><div className="skeleton" style={{ height: 200 }} /></div>;
 
   const saved = status.saved;
@@ -136,6 +146,14 @@ function PrivateRepos() {
             <h2 className="h3">Pick what appears on your portfolio</h2>
             <span className="hint">{picked.size} of {review.repos.length} selected · expires in {Math.max(1, Math.round((new Date(review.expiresAt) - Date.now()) / 60000))} min</span>
           </div>
+          {review.mismatch && (
+            <div className="alert alert-error" style={{ margin: '10px 0' }} role="alert">
+              <div>
+                <b>Wrong GitHub account.</b> You connected as <b>@{review.login}</b>, but this portfolio is for <b>@{review.portfolioUsername}</b>.
+                Private repos can only be added to your own portfolio. Generate <b>@{review.login}</b>&apos;s portfolio, or connect with the @{review.portfolioUsername} GitHub account.
+              </div>
+            </div>
+          )}
           <p className="hint" style={{ margin: '6px 0 12px' }}>
             Found {review.stats.totalPrivate} private repo{review.stats.totalPrivate === 1 ? '' : 's'}
             {review.stats.contributions !== null ? ` · ${review.stats.contributions} private contributions this year` : ''}.
@@ -169,9 +187,15 @@ function PrivateRepos() {
             Also show my private repo count and private contributions
           </label>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn btn-lime" onClick={save} disabled={busy === 'save'}>{busy === 'save' ? <span className="spinner" /> : `Save ${picked.size} repo${picked.size === 1 ? '' : 's'}`}</button>
+            <button className="btn btn-lime" onClick={save} disabled={busy === 'save' || review.mismatch}>{busy === 'save' ? <span className="spinner" /> : `Save ${picked.size} repo${picked.size === 1 ? '' : 's'}`}</button>
             <button className="btn btn-ghost" onClick={() => { setReview(null); router.replace('/app/private'); }}>Cancel</button>
           </div>
+        </div>
+      )}
+
+      {showQR && status.username && (
+        <div style={{ marginBottom: 16 }}>
+          <PrivateQR username={status.username} onDone={() => loadStatus()} onClose={() => { setShowQR(false); loadStatus(); }} />
         </div>
       )}
 
@@ -182,12 +206,14 @@ function PrivateRepos() {
             <ul className="hint" style={{ lineHeight: 1.8, paddingLeft: 18 }}>
               <li>You approve on <b>github.com</b>; we never see your password.</li>
               <li>Read-only: repo <b>names, language, stars, dates</b>. Never code.</li>
-              <li>Access is <b>revoked right after</b> we read the list.</li>
-              <li>Only the repos you tick are saved. Remove them anytime.</li>
+              <li>First time: one tap on the phone. After that: automatic.</li>
+              <li>Remove access anytime: GitHub → Settings → Applications.</li>
+              <li>Shared repos appear automatically. Hide any of them anytime.</li>
             </ul>
-            <button className="btn btn-lime" onClick={connect} disabled={busy === 'connect'} style={{ marginTop: 6 }}>
-              {busy === 'connect' ? <span className="spinner" /> : 'Connect GitHub (read-only)'}
-            </button>
+            <div className="row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
+              <button className="btn btn-lime" onClick={() => setShowQR(true)}>📱 Scan with phone</button>
+              <button className="btn btn-ghost btn-sm" onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? <span className="spinner" /> : 'or approve in this browser'}</button>
+            </div>
           </div>
 
           <div className="card">
@@ -202,7 +228,12 @@ function PrivateRepos() {
                   {saved.connectedAt ? ` · updated ${timeAgo(saved.connectedAt)}` : ''}
                 </p>
                 <ul className="checklist">
-                  {saved.repos.map((r) => <li key={r.repoId}>🔒 <b>{r.name}</b><span className="meta">{r.language}</span></li>)}
+                  {saved.repos.map((r) => (
+                    <li key={r.repoId}>🔒 <b>{r.name}</b>
+                      <span className="meta">{r.language}</span>
+                      <button type="button" className="btn btn-ghost btn-sm" aria-label={`Hide ${r.name}`} onClick={() => hideOne(r.repoId)}>Hide</button>
+                    </li>
+                  ))}
                 </ul>
                 <button className="btn btn-danger btn-sm" style={{ marginTop: 12 }} onClick={removeAll} disabled={busy === 'remove'}>Remove my private data</button>
               </>

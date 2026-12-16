@@ -6,8 +6,16 @@ function languagesToList(languages = {}) {
   return Object.entries(languages).map(([name, bytes]) => ({ name, bytes, pct: Math.round((bytes / total) * 1000) / 10 }));
 }
 
+/** Private repos are shown only when the approving GitHub account is the portfolio's own account. */
+function privateAllowed(p) {
+  const st = p.privateStats;
+  const owner = String(p.githubUsername || p.github?.profile?.login || '').toLowerCase();
+  return !!(st?.enabled && st.login && owner && st.login.toLowerCase() === owner);
+}
+
 function toPublic(p) {
   const profile = p.github?.profile || {};
+  const showPrivate = privateAllowed(p);
   const projects = [...(p.projects || [])].sort((a, b) => a.order - b.order);
   const visible = projects.filter((x) => x.visible && !x.missing);
   const shape = (x) => ({
@@ -44,10 +52,10 @@ function toPublic(p) {
     languages: languagesToList(p.github?.languages),
     contributions: p.github?.contributions || null,
     // Opt-in private repos: names/metadata only, never a link (visitors could not open them anyway).
-    privateProjects: p.privateStats?.enabled
+    privateProjects: showPrivate
       ? (p.privateRepos || []).map((r) => ({ id: `private-${r.repoId}`, title: r.name, description: r.description || '', language: r.language || '', stars: r.stars || 0, updatedAt: r.updatedAt || null }))
       : [],
-    privateStats: p.privateStats?.enabled
+    privateStats: showPrivate
       ? { totalPrivate: p.privateStats.totalPrivate || 0, contributions: p.privateStats.contributions ?? null }
       : null,
     sections: (p.sections || []).map((s) => ({ type: s.type, title: s.title, items: s.items })),
@@ -58,4 +66,4 @@ function toPublic(p) {
   };
 }
 
-module.exports = { toPublic, languagesToList };
+module.exports = { toPublic, languagesToList, privateAllowed };

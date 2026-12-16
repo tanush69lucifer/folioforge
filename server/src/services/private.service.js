@@ -19,10 +19,10 @@ const pending = new Map(); // userId -> { repos, stats, expiresAt }   (selection
 const isConfigured = () => !!(env.GHAPP_SLUG && env.GHAPP_CLIENT_ID && env.GHAPP_CLIENT_SECRET);
 const installUrl = () => (env.GHAPP_SLUG ? `${env.GITHUB_WEB_BASE}/apps/${env.GHAPP_SLUG}/installations/new` : null);
 
-function authorizeUrl(state) {
+function authorizeUrl(state, base = env.SERVER_URL) {
   const params = new URLSearchParams({
     client_id: env.GHAPP_CLIENT_ID,
-    redirect_uri: `${env.SERVER_URL}/api/v1/private/callback`,
+    redirect_uri: `${base}/api/v1/private/callback`,
     state,
   });
   return `${env.GITHUB_WEB_BASE}/login/oauth/authorize?${params}`;
@@ -125,9 +125,11 @@ async function privateContributions(token) {
  * @returns {{ needsInstall: boolean, repos: object[], stats: { totalPrivate, contributions } }}
  */
 async function readPrivateData(token) {
+  const me = await getJson('/user', token);
+  const login = String(me.login || '').toLowerCase();
   const inst = await getJson('/user/installations?per_page=100', token);
   const installations = inst.installations || [];
-  if (!installations.length) return { needsInstall: true, repos: [], stats: { totalPrivate: 0, contributions: null } };
+  if (!installations.length) return { needsInstall: true, login, repos: [], stats: { totalPrivate: 0, contributions: null } };
 
   const seen = new Map();
   for (const i of installations) {
@@ -139,7 +141,7 @@ async function readPrivateData(token) {
   }
   const repos = [...seen.values()].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0, MAX_REPOS);
   const contributions = await privateContributions(token);
-  return { needsInstall: false, repos, stats: { totalPrivate: repos.length, contributions } };
+  return { needsInstall: false, login, repos, stats: { totalPrivate: repos.length, contributions } };
 }
 
 /** Code -> token -> read -> revoke. The token never leaves this function. */
@@ -150,6 +152,125 @@ async function collect(code) {
   } finally {
     await revokeToken(token);
   }
+}
+
+// ---------------- App identity: read through the user's installation ----------------
+const fs = require('fs');
+const jwt = require('jsonwebtoken');
+let cachedKey = null;
+
+function privateKey() {
+  if (cachedKey !== null) return cachedKey;
+  try {
+    cachedKey = env.GHAPP_PRIVATE_KEY || (env.GHAPP_PRIVATE_KEY_PATH ? fs.readFileSync(env.GHAPP_PRIVATE_KEY_PATH, 'utf8') : '');
+  } catch (e) {
+    console.warn(`[private] could not read GHAPP_PRIVATE_KEY_PATH: ${e.message}`);
+    cachedKey = '';
+  }
+  return cachedKey;
+}
+const hasAppKey = () => !!(env.GHAPP_ID && privateKey());
+
+/** Short-lived JWT (9 min) that proves "this request comes from the FolioForge app". */
+function appJwt() {
+  const now = Math.floor(Date.now() / 1000);
+  return jwt.sign({ iat: now - 60, exp: now + 9 * 60, iss: String(env.GHAPP_ID) }, privateKey(), { algorithm: 'RS256' });
+}
+
+async function appGet(path) {
+  const res = await ghFetch(`${env.GITHUB_API_BASE}${path}`, { headers: apiHeaders(appJwt()) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new ApiError(502, 'GITHUB_ERROR', `GitHub returned ${res.status}`);
+  return res.json();
+}
+
+/** Has @username installed our app? -> { id, login } | null */
+async function findInstallation(username) {
+  const i = await appGet(`/users/${encodeURIComponent(username)}/installation`);
+  return i ? { id: i.id, login: String(i.account?.login || '').toLowerCase() } : null;
+}
+/** Installation id -> owning account login. */
+async function installationOwner(id) {
+  const i = await appGet(`/app/installations/${encodeURIComponent(id)}`);
+  return i ? { id: i.id, login: String(i.account?.login || '').toLowerCase() } : null;
+}
+
+/** Read private repos through the installation (metadata only), then revoke the 1-hour token. */
+async function readViaInstallation(installationId) {
+  const res = await ghFetch(`${env.GITHUB_API_BASE}/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
+    method: 'POST',
+    headers: { ...apiHeaders(appJwt()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ permissions: { metadata: 'read' } }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!j.token) throw new ApiError(502, 'GITHUB_ERROR', 'GitHub did not issue an installation token.');
+  const token = j.token;
+  try {
+    const seen = new Map();
+    for (let page = 1; page <= 4 && seen.size < MAX_REPOS; page++) {
+      const data = await getJson(`/installation/repositories?per_page=100&page=${page}`, token);
+      for (const r of data.repositories || []) if (r.private) seen.set(r.id, shapeRepo(r));
+      if ((data.repositories || []).length < 100) break;
+    }
+    const repos = [...seen.values()].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0, MAX_REPOS);
+    return { repos, stats: { totalPrivate: repos.length, contributions: null } };
+  } finally {
+    ghFetch(`${env.GITHUB_API_BASE}/installation/token`, { method: 'DELETE', headers: apiHeaders(token) }, { retries: 0 }).catch(() => {});
+  }
+}
+
+/** Verified GitHub login of a user token (used as the identity proof), then revokes it. */
+async function loginOf(userToken) {
+  try {
+    const me = await getJson('/user', userToken);
+    const contributions = await privateContributions(userToken);
+    return { login: String(me.login || '').toLowerCase(), contributions };
+  } finally {
+    await revokeToken(userToken);
+  }
+}
+
+function installUrlWithState(state) {
+  const u = installUrl();
+  return u ? `${u}?state=${encodeURIComponent(state)}` : null;
+}
+
+// ---------------- Device Flow (QR + code on the owner's phone) ----------------
+const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
+
+/** Step 1: ask GitHub for a user code. No secret needed for device flow. */
+async function requestDeviceCode() {
+  const res = await ghFetch(`${env.GITHUB_WEB_BASE}/login/device/code`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GHAPP_CLIENT_ID }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (j.error === 'device_flow_disabled') throw new ApiError(501, 'DEVICE_FLOW_DISABLED', 'Turn on "Enable Device Flow" in the GitHub App settings.');
+  if (!j.device_code) throw new ApiError(502, 'GITHUB_ERROR', 'GitHub did not return a code. Try again.');
+  return {
+    deviceCode: j.device_code,
+    userCode: j.user_code,
+    verificationUri: j.verification_uri || `${env.GITHUB_WEB_BASE}/login/device`,
+    expiresIn: j.expires_in || 900,
+    interval: j.interval || 5,
+  };
+}
+
+/** Step 2: one poll. Returns { token } | { pending } | { slowDown } | { expired } | { denied }. */
+async function pollDeviceToken(deviceCode) {
+  const res = await ghFetch(`${env.GITHUB_WEB_BASE}/login/oauth/access_token`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GHAPP_CLIENT_ID, device_code: deviceCode, grant_type: DEVICE_GRANT }),
+  }, { retries: 0 });
+  const j = await res.json().catch(() => ({}));
+  if (j.access_token) return { token: j.access_token };
+  if (j.error === 'authorization_pending') return { pending: true };
+  if (j.error === 'slow_down') return { slowDown: true, interval: j.interval };
+  if (j.error === 'expired_token') return { expired: true };
+  if (j.error === 'access_denied') return { denied: true };
+  return { pending: true, warning: j.error || `status ${res.status}` };
 }
 
 function setPending(userId, data) {
@@ -168,5 +289,7 @@ const clearPending = (userId) => pending.delete(String(userId));
 
 module.exports = {
   isConfigured, installUrl, authorizeUrl, ghFetch, exchangeCode, revokeToken, readPrivateData, collect,
-  setPending, getPending, clearPending, shapeRepo,
+  setPending, getPending, clearPending, shapeRepo, requestDeviceCode, pollDeviceToken,
+  hasAppKey, appJwt, findInstallation, installationOwner, readViaInstallation, loginOf, installUrlWithState,
+  _resetKey: () => { cachedKey = null; },
 };

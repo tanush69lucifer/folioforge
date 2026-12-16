@@ -76,6 +76,7 @@ const portfolioSchema = new mongoose.Schema(
     privateRepos: { type: [privateRepoSchema], default: [] },
     privateStats: {
       enabled: { type: Boolean, default: false },
+      login: { type: String, lowercase: true, default: '' }, // GitHub account that approved access (must equal githubUsername)
       totalPrivate: { type: Number, default: 0 }, // private repos the user shared with the app
       contributions: { type: Number, default: null }, // private contributions, last year (null = unknown)
       connectedAt: Date,
